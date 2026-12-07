@@ -134,7 +134,7 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
 
     return {
       items: await this.withRealRatings(
-        parseSearchResults($, this.ratings, query.metadata?.genres?.[0]),
+        parseSearchResults($, this.ratings, query.metadata?.genres ?? []),
       ),
       metadata: isLastPage($, page) ? undefined : { page: page + 1 },
     };

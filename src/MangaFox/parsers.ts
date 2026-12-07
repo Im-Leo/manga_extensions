@@ -45,7 +45,7 @@ export function parseListing(
   layout: ListingLayout,
   seenIds: string[],
   ratings: ContentRatingCache,
-  browsedGenre?: string,
+  browsedGenres: readonly string[] = [],
 ): ListingEntry[] {
   const entries: ListingEntry[] = [];
   // The carried list grows by a page of ids each page; a set keeps each check constant.
@@ -66,7 +66,7 @@ export function parseListing(
       title,
       imageUrl,
       subtitle: $(layout.subtitle, element).first().text().trim(),
-      contentRating: ratings.rateListing(mangaId, browsedGenre),
+      contentRating: ratings.rateListing(mangaId, browsedGenres),
     });
   });
 

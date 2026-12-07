@@ -142,7 +142,7 @@ function registerOfflineTests(suite: TestSuite): void {
       LAYOUT_COMPACT,
       [],
       new ContentRatingCache(),
-      "Adult",
+      ["Adult"],
     );
     expect(adult.length, "the fixture's tiles parsed").to.be.greaterThan(0);
     for (const entry of adult) {
@@ -154,7 +154,7 @@ function registerOfflineTests(suite: TestSuite): void {
       LAYOUT_COMPACT,
       [],
       new ContentRatingCache(),
-      "Comedy",
+      ["Comedy"],
     );
     expect(comedy.length, "the fixture's tiles parsed").to.be.greaterThan(0);
     for (const entry of comedy) {

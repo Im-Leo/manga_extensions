@@ -146,13 +146,14 @@ export class ContentRatingCache {
   }
 
   /**
-   * A listing tile's rating. Every title on a genre page carries that genre, so a genre that
-   * raises the rating rates the whole page; a safe genre says nothing about the title's others,
-   * so it falls back to what detail pages taught.
+   * A listing tile's rating. Every title on a genre page carries each browsed genre, so a genre
+   * that raises the rating rates the whole page; safe genres say nothing about the title's others,
+   * so they fall back to what detail pages taught.
    */
-  rateListing(mangaId: string, browsedGenre?: string): ContentRating {
-    const fromGenre = browsedGenre ? rateContent([browsedGenre]) : ContentRating.EVERYONE;
-    return fromGenre === ContentRating.EVERYONE ? this.recall(mangaId) : fromGenre;
+  rateListing(mangaId: string, browsedGenres: readonly string[] = []): ContentRating {
+    const fromGenres =
+      browsedGenres.length > 0 ? rateContent(browsedGenres) : ContentRating.EVERYONE;
+    return fromGenres === ContentRating.EVERYONE ? this.recall(mangaId) : fromGenres;
   }
 
   /** The learned rating, or `fallback` for a title never opened. */

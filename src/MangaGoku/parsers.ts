@@ -211,9 +211,9 @@ export function parseDiscoverSectionItems(
 export function parseSearchResults(
   $: CheerioAPI,
   ratings: ContentRatingCache,
-  browsedGenre?: string,
+  browsedGenres: readonly string[] = [],
 ): SearchResultItem[] {
-  return parseListing($, ratings, browsedGenre);
+  return parseListing($, ratings, browsedGenres);
 }
 
 export function parseGenres($: CheerioAPI): TagSection {
@@ -245,7 +245,7 @@ function pageOf(href: string | undefined): number | undefined {
 function parseListing(
   $: CheerioAPI,
   ratings: ContentRatingCache,
-  browsedGenre?: string,
+  browsedGenres: readonly string[] = [],
 ): ListingEntry[] {
   const entries: ListingEntry[] = [];
 
@@ -267,7 +267,7 @@ function parseListing(
       title: Application.decodeHTMLEntities(title),
       subtitle: Application.decodeHTMLEntities(latestChapter.text().trim()),
       imageUrl: resolveImageUrl(tile.find("img").first()),
-      contentRating: ratings.rateListing(mangaId, browsedGenre),
+      contentRating: ratings.rateListing(mangaId, browsedGenres),
     });
   }
 

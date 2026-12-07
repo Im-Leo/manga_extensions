@@ -274,6 +274,19 @@ export function registerSharedUtilTests(suite: TestSuite): void {
     );
   });
 
+  suite.test("ContentRatingCache: every browsed genre counts toward a tile", async () => {
+    const cache = new ContentRatingCache();
+    cache.remember("known", ContentRating.EVERYONE);
+
+    expect(cache.rateListing("known", ["comedy", "adult"]), "one adult genre").to.equal(
+      ContentRating.ADULT,
+    );
+    expect(cache.rateListing("known", ["comedy", "romance"]), "safe genres").to.equal(
+      ContentRating.EVERYONE,
+    );
+    expect(cache.rateListing("unseen", []), "no genres").to.equal(UNRATED_LISTING_DEFAULT);
+  });
+
   suite.test("persistCloudflareCookies: stores every Cloudflare cookie, not just one", async () => {
     const { stored, storage } = fakeCookieStorage();
 

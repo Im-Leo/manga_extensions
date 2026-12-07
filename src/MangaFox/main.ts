@@ -160,7 +160,13 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
     const $ = await fetchCheerio(searchUrl(query.title, genre, page));
 
     return {
-      items: parseListing($, LAYOUT_DETAILED, seenIds, this.ratings, genreTitle),
+      items: parseListing(
+        $,
+        LAYOUT_DETAILED,
+        seenIds,
+        this.ratings,
+        genreTitle ? [genreTitle] : [],
+      ),
       metadata: nextMetadata($, page, seenIds),
     };
   }

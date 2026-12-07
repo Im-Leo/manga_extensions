@@ -325,7 +325,9 @@ function registerOfflineTests(suite: TestSuite): void {
   });
 
   suite.test("content rating: browsing a genre rates every tile on the page", async () => {
-    const adult = parseSearchResults(cheerio.load(LISTING_HTML), new ContentRatingCache(), "adult");
+    const adult = parseSearchResults(cheerio.load(LISTING_HTML), new ContentRatingCache(), [
+      "adult",
+    ]);
     expect(adult.length, "the fixture's tiles parsed").to.be.greaterThan(0);
     for (const item of adult) {
       expect(item.contentRating, `${item.mangaId} from an adult genre`).to.equal(
@@ -333,11 +335,9 @@ function registerOfflineTests(suite: TestSuite): void {
       );
     }
 
-    const comedy = parseSearchResults(
-      cheerio.load(LISTING_HTML),
-      new ContentRatingCache(),
+    const comedy = parseSearchResults(cheerio.load(LISTING_HTML), new ContentRatingCache(), [
       "comedy",
-    );
+    ]);
     expect(comedy.length, "the fixture's tiles parsed").to.be.greaterThan(0);
     for (const item of comedy) {
       expect(item.contentRating, "a safe genre does not assert safety").to.not.equal(
