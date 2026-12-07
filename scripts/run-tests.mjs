@@ -11,23 +11,19 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+
+import { paperbackCli } from "./paperback-cli.mjs";
 
 const args = process.argv.slice(2);
 const live = args.includes("--live");
 const sourceIds = args.filter((arg) => arg !== "--live");
 const output = live ? "./bundles/tests-live.json" : "./bundles/tests.json";
 
-const require = createRequire(import.meta.url);
-const toolchain = dirname(require.resolve("@paperback/toolchain/package.json"));
-const cli = join(toolchain, require("@paperback/toolchain/package.json").bin["paperback-cli"]);
-
 rmSync(output, { force: true });
 
 const run = spawnSync(
   process.execPath,
-  [cli, "test", "--noConsole", "--output", output, ...sourceIds],
+  [paperbackCli, "test", "--noConsole", "--output", output, ...sourceIds],
   { stdio: "inherit", env: live ? { ...process.env, PB_LIVE: "1" } : process.env },
 );
 
