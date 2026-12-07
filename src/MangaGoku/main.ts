@@ -43,21 +43,13 @@ import {
   parseSearchResults,
   ratableIds,
 } from "./parsers";
-import type MangaKakalotConfig from "./pbconfig";
-import {
-  chapterListUrl,
-  chapterUrl,
-  homeUrl,
-  listingUrl,
-  mangaUrl,
-  searchTitle,
-  searchUrl,
-} from "./urls";
+import type MangaGokuConfig from "./pbconfig";
+import { chapterListUrl, chapterUrl, homeUrl, listingUrl, mangaUrl, searchUrl } from "./urls";
 
 /** The genre list changes rarely; reading it costs the whole homepage. */
 const GENRES_TTL_MS = 6 * 60 * 60 * 1000;
 
-export class MangaKakalotExtension implements ExtensionImpl<typeof MangaKakalotConfig> {
+export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig> {
   private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
     // Kept below what the site tolerates: this is the one Cloudflare-protected
     // source, and a re-triggered challenge fails it closed rather than slowing it.
@@ -112,14 +104,14 @@ export class MangaKakalotExtension implements ExtensionImpl<typeof MangaKakalotC
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
     const definition = DISCOVER_SECTIONS.find(({ id }) => id === section.id);
-    if (!definition) throw new Error(`MangaKakalot: unknown discover section: ${section.id}`);
+    if (!definition) throw new Error(`MangaGoku: unknown discover section: ${section.id}`);
 
     const page = metadata?.page ?? 1;
     const $ = await fetchCheerio(listingUrl(definition.path, page));
 
     return {
       items: await this.withRealRatings(parseDiscoverSectionItems($, section, this.ratings)),
-      metadata: isLastPage($) ? undefined : { page: page + 1 },
+      metadata: isLastPage($, page) ? undefined : { page: page + 1 },
     };
   }
 
@@ -130,8 +122,7 @@ export class MangaKakalotExtension implements ExtensionImpl<typeof MangaKakalotC
       return section;
     });
 
-    // Genres are scraped from the homepage; the site browses one through /genre/<id>.
-    return new SingleGenreSearchForm(query, genres.tags, "The site browses one genre at a time");
+    return new SingleGenreSearchForm(query, genres.tags, "The site searches one genre at a time");
   }
 
   async getSearchResults(
@@ -143,14 +134,9 @@ export class MangaKakalotExtension implements ExtensionImpl<typeof MangaKakalotC
 
     return {
       items: await this.withRealRatings(
-        parseSearchResults(
-          $,
-          searchTitle(query).length > 0,
-          this.ratings,
-          query.metadata?.genres?.[0],
-        ),
+        parseSearchResults($, this.ratings, query.metadata?.genres?.[0]),
       ),
-      metadata: isLastPage($) ? undefined : { page: page + 1 },
+      metadata: isLastPage($, page) ? undefined : { page: page + 1 },
     };
   }
 
@@ -170,7 +156,7 @@ export class MangaKakalotExtension implements ExtensionImpl<typeof MangaKakalotC
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
     return parseMangaDetails(
-      await fetchTitlePage(mangaUrl(mangaId), "MangaKakalot", "kakamanga.com"),
+      await fetchTitlePage(mangaUrl(mangaId), "MangaGoku", "mangagoku.com"),
       mangaId,
       this.ratings,
     );
@@ -189,4 +175,4 @@ export class MangaKakalotExtension implements ExtensionImpl<typeof MangaKakalotC
   }
 }
 
-export const MangaKakalot = new MangaKakalotExtension();
+export const MangaGoku = new MangaGokuExtension();

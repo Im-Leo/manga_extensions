@@ -92,7 +92,7 @@ export function registerSharedUtilTests(suite: TestSuite): void {
   });
 
   suite.test("rateContent: covers the explicit genres these sites actually use", async () => {
-    // Drawn from MangaKakalot's own genre list; each of these was rating as
+    // Drawn from MangaGoku's own genre list; each of these was rating as
     // EVERYONE, so a title carrying only one of them never blurred.
     for (const genre of [
       "r-18",

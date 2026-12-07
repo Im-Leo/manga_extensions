@@ -10,8 +10,8 @@ import {
 import { expect } from "chai";
 import * as cheerio from "cheerio";
 
-import { MangaKakalot, MangaKakalotExtension } from "../MangaKakalot/main.js";
-import { DOMAIN } from "../MangaKakalot/models.js";
+import { MangaGoku, MangaGokuExtension } from "../MangaGoku/main.js";
+import { DOMAIN } from "../MangaGoku/models.js";
 import {
   applyLearnedRatings,
   isLastPage,
@@ -21,17 +21,16 @@ import {
   parseGenres,
   parseMangaDetails,
   parseSearchResults,
-} from "../MangaKakalot/parsers.js";
-import sourceInfo from "../MangaKakalot/pbconfig.js";
+} from "../MangaGoku/parsers.js";
+import sourceInfo from "../MangaGoku/pbconfig.js";
 import {
   chapterListUrl,
   chapterUrl,
   homeUrl,
   listingUrl,
   mangaUrl,
-  searchTitle,
   searchUrl,
-} from "../MangaKakalot/urls.js";
+} from "../MangaGoku/urls.js";
 import { ContentRatingCache, UNRATED_LISTING_DEFAULT } from "../utils/content-rating.js";
 import { rejectionOf } from "./async.js";
 import {
@@ -47,14 +46,14 @@ import {
   CHAPTER_LIST_JSON,
   DETAIL_HTML,
   DETAIL_SAFE_HTML,
+  DETAIL_WITHOUT_BOOK_HTML,
   GENRES_HTML,
   LISTING_HTML,
   LISTING_LAST_PAGE_HTML,
   LISTING_SINGLE_PAGE_HTML,
   LISTING_WITH_INVALID_ENTRY_HTML,
   READER_HTML,
-  SEARCH_HTML,
-} from "./fixtures/mangakakalot.js";
+} from "./fixtures/mangagoku.js";
 import { registerSharedNetworkTests } from "./shared-network.js";
 import { registerSharedUtilTests } from "./shared-utils.js";
 import { TestSuite, registerSourceTests } from "./suite.js";
@@ -66,13 +65,13 @@ const SOURCE_MANGA = {
 
 function registerOfflineTests(suite: TestSuite): void {
   suite.test("requests: a title removed from the site says so", async () => {
-    const extension = new MangaKakalotExtension();
+    const extension = new MangaGokuExtension();
 
     await withFakeNetwork(
       [["/manga/removed-title", { status: 404, body: "<title>404</title>" }]],
       async () => {
         const error = await rejectionOf(extension.getMangaDetails("removed-title"));
-        expect(error.message).to.contain("no longer on kakamanga.com");
+        expect(error.message).to.contain("no longer on mangagoku.com");
         expect(error.message).to.contain("Migrate it");
       },
     );
@@ -90,23 +89,29 @@ function registerOfflineTests(suite: TestSuite): void {
     );
   });
 
-  suite.test("urls: search picks the title, genre or latest endpoint", async () => {
+  suite.test("urls: search filters title and genre on one endpoint", async () => {
     expect(searchUrl({ title: "solo leveling" }, 1)).to.equal(
-      `${DOMAIN}/search/story/solo%20leveling?page=1`,
+      `${DOMAIN}/search?q=solo%20leveling&page=1`,
     );
     expect(searchUrl({ title: "", metadata: { genres: ["action"] } }, 2)).to.equal(
-      `${DOMAIN}/genre/action?page=2`,
+      `${DOMAIN}/search?genres=action&page=2`,
     );
-    expect(searchUrl({ title: "" }, 1)).to.equal(`${DOMAIN}/manga-list/latest-manga?page=1`);
+    expect(searchUrl({ title: "solo", metadata: { genres: ["action"] } }, 1)).to.equal(
+      `${DOMAIN}/search?q=solo&genres=action&page=1`,
+    );
+    expect(searchUrl({ title: "" }, 1)).to.equal(`${DOMAIN}/search?page=1`);
   });
 
-  suite.test("urls: a title with nothing searchable falls back to browsing", async () => {
-    for (const title of ["   ", "...", "'s"]) {
-      expect(searchTitle({ title }), title).to.equal("");
-      expect(searchUrl({ title, metadata: { genres: ["action"] } }, 1), title).to.equal(
-        `${DOMAIN}/genre/action?page=1`,
-      );
-    }
+  suite.test("urls: a blank title is left out of the search", async () => {
+    expect(searchUrl({ title: "   ", metadata: { genres: ["action"] } }, 1)).to.equal(
+      `${DOMAIN}/search?genres=action&page=1`,
+    );
+  });
+
+  suite.test("urls: punctuation in a title is kept and encoded", async () => {
+    expect(searchUrl({ title: ' Regressor\'s "Life". ' }, 1)).to.equal(
+      `${DOMAIN}/search?q=Regressor's%20%22Life%22.&page=1`,
+    );
   });
 
   suite.test("parseDiscoverSectionItems: maps every entry and honors section type", async () => {
@@ -129,7 +134,7 @@ function registerOfflineTests(suite: TestSuite): void {
     expect(tiles[1]?.title).to.equal("Beta & Friends");
   });
 
-  suite.test("parseDiscoverSectionItems: update tiles open their latest chapter", async () => {
+  suite.test("parseDiscoverSectionItems: update tiles open the title", async () => {
     const items = parseDiscoverSectionItems(
       cheerio.load(LISTING_HTML),
       {
@@ -140,15 +145,21 @@ function registerOfflineTests(suite: TestSuite): void {
       new ContentRatingCache(),
     );
 
+    // Tiles link the title only; an empty chapter id opens it rather than a guessed chapter.
     const chapterIds = items.map((item) => (item as { chapterId?: string }).chapterId);
-    expect(chapterIds).to.deep.equal(["chapter-12", "chapter-3", ""]);
+    expect(chapterIds).to.deep.equal(["", "", ""]);
+    expect(items.map((item) => (item as { subtitle?: string }).subtitle)).to.deep.equal([
+      "Ch 12",
+      "Ch 3",
+      "",
+    ]);
   });
 
   suite.test("no discover section uses the featured hero", async () => {
     // Paperback masks grid tiles by content rating but not the featured hero, so
     // an adult cover shows there unblurred however the tile is rated. The parser
     // still handles `featured`; no section may opt into it.
-    const sections = await MangaKakalot.getDiscoverSections();
+    const sections = await MangaGoku.getDiscoverSections();
 
     expect(sections.length, "sections are declared").to.be.greaterThan(0);
     for (const section of sections) {
@@ -171,7 +182,7 @@ function registerOfflineTests(suite: TestSuite): void {
     );
 
     expect(item?.type).to.equal("featuredCarouselItem");
-    expect(item && "supertitle" in item ? item.supertitle : undefined).to.equal("Chapter 12");
+    expect(item && "supertitle" in item ? item.supertitle : undefined).to.equal("Ch 12");
   });
 
   suite.test("image sources: data-src wins, relative and http are normalized", async () => {
@@ -209,27 +220,28 @@ function registerOfflineTests(suite: TestSuite): void {
   });
 
   suite.test("isLastPage: mid-listing, final page, and no pager", async () => {
-    expect(isLastPage(cheerio.load(LISTING_HTML)), "page 2 of 7").to.equal(false);
-    expect(isLastPage(cheerio.load(LISTING_LAST_PAGE_HTML)), "page 7 of 7").to.equal(true);
-    expect(isLastPage(cheerio.load(LISTING_SINGLE_PAGE_HTML)), "no pager").to.equal(true);
+    expect(isLastPage(cheerio.load(LISTING_HTML), 2), "page 2 of 7").to.equal(false);
+    expect(isLastPage(cheerio.load(LISTING_LAST_PAGE_HTML), 7), "page 7 of 7").to.equal(true);
+    expect(isLastPage(cheerio.load(LISTING_SINGLE_PAGE_HTML), 1), "no pager").to.equal(true);
   });
 
-  suite.test("parseSearchResults: title search uses the story template", async () => {
-    const results = parseSearchResults(cheerio.load(SEARCH_HTML), true, new ContentRatingCache());
+  suite.test("isLastPage: matches the next page exactly, not by prefix", async () => {
+    const $ = cheerio.load('<a href="/manga-list/latest-manga?page=30">30</a>');
 
-    expect(results).to.have.lengthOf(1);
-    assertSearchResultItem(results[0]!, "search result");
-    expect(results[0]?.mangaId).to.equal("searched-title");
-    expect(results[0]?.subtitle).to.equal("Chapter 44");
+    expect(isLastPage($, 2), "page=30 is not page 3").to.equal(true);
+    expect(isLastPage($, 29), "links page 30").to.equal(false);
   });
 
-  suite.test("parseSearchResults: genre browse reuses the listing template", async () => {
-    // This site exposes no genres on listing pages, and an unrated tile reads as
-    // safe to Paperback, so unknown must resolve to something that still blurs.
-    const results = parseSearchResults(cheerio.load(LISTING_HTML), false, new ContentRatingCache());
+  suite.test("parseSearchResults: reads the shared listing tile", async () => {
+    const results = parseSearchResults(cheerio.load(LISTING_HTML), new ContentRatingCache());
 
     expect(results).to.have.lengthOf(3);
-    results.forEach((result, index) => assertSearchResultItem(result, `genre result ${index}`));
+    results.forEach((result, index) => assertSearchResultItem(result, `search result ${index}`));
+    expect(results.map((result) => result.mangaId)).to.deep.equal([
+      "alpha-title",
+      "beta-title",
+      "gamma-title",
+    ]);
   });
 
   suite.test("parseMangaDetails: extracts every field", async () => {
@@ -243,11 +255,43 @@ function registerOfflineTests(suite: TestSuite): void {
     const info = manga.mangaInfo;
     expect(info.primaryTitle).to.equal("Detailed Title");
     expect(info.secondaryTitles).to.deep.equal(["Second Name", "Third Name"]);
-    expect(info.author).to.equal("Some Author");
+    expect(info.thumbnailUrl).to.equal("https://img-r1.2xstorage.com/thumb/detailed.webp");
+    expect(info.author).to.equal("Some Author, Another");
     expect(info.status).to.equal("Completed");
     expect(info.rating, "4.25 out of 5").to.be.closeTo(0.85, 1e-9);
     expect(info.synopsis).to.equal("A real synopsis follows.");
     expect(info.shareUrl).to.equal(`${DOMAIN}/manga/detailed-title`);
+  });
+
+  suite.test("parseMangaDetails: tag ids come from the title's links, not the menu", async () => {
+    const manga = parseMangaDetails(
+      cheerio.load(DETAIL_HTML),
+      "detailed-title",
+      new ContentRatingCache(),
+    );
+
+    expect(manga.mangaInfo.tagGroups?.[0]?.tags).to.deep.equal([
+      { title: "Action", id: "action" },
+      { title: "Smut", id: "smut" },
+    ]);
+  });
+
+  suite.test("parseMangaDetails: a single author string and an ongoing status", async () => {
+    const info = parseMangaDetails(
+      cheerio.load(DETAIL_SAFE_HTML),
+      "safe-title",
+      new ContentRatingCache(),
+    ).mangaInfo;
+
+    expect(info.author).to.equal("Solo Author");
+    expect(info.status).to.equal("Ongoing");
+    expect(info.secondaryTitles).to.deep.equal([]);
+  });
+
+  suite.test("parseMangaDetails: a page without Book data fails", async () => {
+    expect(() =>
+      parseMangaDetails(cheerio.load(DETAIL_WITHOUT_BOOK_HTML), "moved", new ContentRatingCache()),
+    ).to.throw(/no title data/);
   });
 
   suite.test("parseMangaDetails: an adult genre raises the content rating", async () => {
@@ -269,7 +313,7 @@ function registerOfflineTests(suite: TestSuite): void {
   });
 
   suite.test("content rating: listing tiles default to the conservative rating", async () => {
-    const results = parseSearchResults(cheerio.load(LISTING_HTML), false, new ContentRatingCache());
+    const results = parseSearchResults(cheerio.load(LISTING_HTML), new ContentRatingCache());
 
     expect(results.length, "fixture has entries").to.be.greaterThan(0);
     for (const item of results) {
@@ -281,12 +325,7 @@ function registerOfflineTests(suite: TestSuite): void {
   });
 
   suite.test("content rating: browsing a genre rates every tile on the page", async () => {
-    const adult = parseSearchResults(
-      cheerio.load(LISTING_HTML),
-      false,
-      new ContentRatingCache(),
-      "adult",
-    );
+    const adult = parseSearchResults(cheerio.load(LISTING_HTML), new ContentRatingCache(), "adult");
     expect(adult.length, "the fixture's tiles parsed").to.be.greaterThan(0);
     for (const item of adult) {
       expect(item.contentRating, `${item.mangaId} from an adult genre`).to.equal(
@@ -296,7 +335,6 @@ function registerOfflineTests(suite: TestSuite): void {
 
     const comedy = parseSearchResults(
       cheerio.load(LISTING_HTML),
-      false,
       new ContentRatingCache(),
       "comedy",
     );
@@ -310,14 +348,14 @@ function registerOfflineTests(suite: TestSuite): void {
 
   suite.test("content rating: a rating learned from details reaches later tiles", async () => {
     const ratings = new ContentRatingCache();
-    const before = parseSearchResults(cheerio.load(LISTING_HTML), false, ratings).find(
+    const before = parseSearchResults(cheerio.load(LISTING_HTML), ratings).find(
       (item) => item.mangaId === "alpha-title",
     );
     expect(before?.contentRating, "not yet known").to.equal(UNRATED_LISTING_DEFAULT);
 
     parseMangaDetails(cheerio.load(DETAIL_SAFE_HTML), "alpha-title", ratings);
 
-    const after = parseSearchResults(cheerio.load(LISTING_HTML), false, ratings).find(
+    const after = parseSearchResults(cheerio.load(LISTING_HTML), ratings).find(
       (item) => item.mangaId === "alpha-title",
     );
     expect(after?.contentRating, "learned from the detail page").to.equal(ContentRating.EVERYONE);
@@ -341,7 +379,7 @@ function registerOfflineTests(suite: TestSuite): void {
     expect(genre, "passed through untouched").to.equal(genreTile);
   });
 
-  suite.test("parseChapterDetails: collects pages and drops empty sources", async () => {
+  suite.test("parseChapterDetails: collects reader pages only, dropping empty ones", async () => {
     const details = parseChapterDetails(cheerio.load(READER_HTML), {
       chapterId: "chapter-1",
       sourceManga: SOURCE_MANGA,
@@ -360,11 +398,11 @@ function registerOfflineTests(suite: TestSuite): void {
     expect(() => parseChapterDetails($, chapter)).to.throw(/no pages/);
   });
 
-  suite.test("parseGenres: keeps complete tags only", async () => {
+  suite.test("parseGenres: reads the menu, skipping its all-genres and broken links", async () => {
     const genres = parseGenres(cheerio.load(GENRES_HTML));
 
     expect(genres.id).to.equal("genres");
-    expect(genres.tags.map((tag) => tag.id)).to.deep.equal(["action", "comedy"]);
+    expect(genres.tags.map((tag) => tag.id)).to.deep.equal(["action", "comedy", "menu-smut"]);
   });
 
   suite.test("parseChapterList: inverts sortingIndex so ordering is ascending", async () => {
@@ -387,9 +425,9 @@ function registerOfflineTests(suite: TestSuite): void {
 
 function registerRequestTests(suite: TestSuite): void {
   suite.test("requests: the search form reads the genre list once", async () => {
-    const extension = new MangaKakalotExtension();
+    const extension = new MangaGokuExtension();
 
-    await withFakeNetwork([[/kakamanga\.com$/, { body: GENRES_HTML }]], async (network) => {
+    await withFakeNetwork([[/mangagoku\.com$/, { body: GENRES_HTML }]], async (network) => {
       await extension.getAdvancedSearchForm({ title: "" });
       await extension.getAdvancedSearchForm({ title: "" });
 
@@ -401,14 +439,14 @@ function registerRequestTests(suite: TestSuite): void {
     await withFakeNetwork(
       [["/chapters", { body: "<!DOCTYPE html><title>Just a moment...</title>" }]],
       async () => {
-        await rejectionOf(MangaKakalot.getChapters(SOURCE_MANGA));
+        await rejectionOf(MangaGoku.getChapters(SOURCE_MANGA));
       },
     );
   });
 }
 
 export async function runTests(logger: TestLogger) {
-  const suite = new TestSuite("MangaKakalot tests", logger);
+  const suite = new TestSuite("MangaGoku tests", logger);
 
   registerOfflineTests(suite);
   registerRequestTests(suite);
@@ -416,7 +454,7 @@ export async function runTests(logger: TestLogger) {
   registerSharedUtilTests(suite);
   registerSharedNetworkTests(suite);
 
-  registerSourceTests(suite, MangaKakalot, sourceInfo);
+  registerSourceTests(suite, MangaGoku, sourceInfo);
 
   await suite.run();
 }

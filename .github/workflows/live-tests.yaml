@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Informational. A failure here means a site changed or blocked us, not that
-    # the branch is broken — MangaKakalot's Cloudflare challenge fails from CI by
+    # the branch is broken — MangaGoku's Cloudflare challenge fails from CI by
     # design. Read the artifact rather than the job status.
     continue-on-error: true
     steps:

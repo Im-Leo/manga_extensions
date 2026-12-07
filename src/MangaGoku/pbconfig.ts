@@ -6,9 +6,9 @@ import { ContentRating, SourceIntents, type ExtensionInfo } from "@paperback/typ
 import { DEVELOPERS } from "../utils/developers";
 
 export default {
-  name: "MangaKakalot",
-  description: "Extension that pulls content from kakamanga.com.",
-  version: "1.3.0",
+  name: "MangaGoku",
+  description: "Extension that pulls content from mangagoku.com (formerly MangaKakalot).",
+  version: "1.0.0",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

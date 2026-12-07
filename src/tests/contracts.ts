@@ -114,7 +114,7 @@ export function assertChapterDetails(details: ChapterDetails, context = "Chapter
 
 /**
  * A duplicate interceptor id silently displaces one registration. When that hit
- * MangaFox and MangaKakalot it removed the interceptor supplying the `Referer`
+ * MangaFox and MangaGoku it removed the interceptor supplying the `Referer`
  * their image CDNs require, so every cover 403'd while HTML kept working.
  */
 export function assertUniqueInterceptorIds(extension: object, context: string): void {

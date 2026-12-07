@@ -29,38 +29,16 @@ export function chapterUrl(mangaId: string, chapterId: string): string {
 }
 
 /**
- * Title search, genre browse and the default listing are three separate
- * endpoints; the site has no combined query.
+ * Title and genre filter one endpoint together; with neither, it lists the latest updates. The
+ * older `/search/story/<title>` path sits behind a Cloudflare challenge, this one does not.
  */
 export function searchUrl(query: SearchQuery<SearchMetadata>, page: number): string {
-  const url = new URL(DOMAIN);
-  const title = searchTitle(query);
+  const url = new URL(DOMAIN).addPathComponent("search");
+  const title = query.title?.trim();
   const genre = query.metadata?.genres?.[0];
 
-  if (title) {
-    url.addPathComponent("search");
-    url.addPathComponent("story");
-    url.addPathComponent(encodeURIComponent(title));
-  } else if (genre) {
-    url.addPathComponent("genre");
-    url.addPathComponent(genre);
-  } else {
-    url.addPathComponent("manga-list");
-    url.addPathComponent("latest-manga");
-  }
-
+  if (title) url.setQueryItem("q", title);
+  if (genre) url.setQueryItem("genres", genre);
   url.setQueryItem("page", page.toString());
   return url.toString();
-}
-
-/**
- * The title as the search path accepts it, or "" when nothing searchable remains. Apostrophes and
- * the fragment after them, and dots, break the path; quotes are rejected outright.
- */
-export function searchTitle(query: SearchQuery<SearchMetadata>): string {
-  return (query.title ?? "")
-    .replace(/'[^ ]*/g, "")
-    .replace(/\.+/g, "")
-    .replace(/"/g, "")
-    .trim();
 }

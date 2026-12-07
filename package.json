@@ -1,7 +1,7 @@
 {
   "name": "Coffee's Extensions (0.9)",
   "private": true,
-  "description": "Paperback v0.9 extensions: AsuraScans, FlameComics, MangaDex, MangaFox, MangaKakalot. Maintained by discord @coffee.lover",
+  "description": "Paperback v0.9 extensions: AsuraScans, FlameComics, MangaDex, MangaFox, MangaGoku. Maintained by discord @coffee.lover",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {

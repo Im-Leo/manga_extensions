@@ -3,7 +3,7 @@
 
 /**
  * Live tests reach the real sites: slow, dependent on someone else's data, and
- * unable to pass MangaKakalot's Cloudflare challenge from Node at all. They are
+ * unable to pass MangaGoku's Cloudflare challenge from Node at all. They are
  * opt-in so `npm test` stays deterministic.
  *
  * The harness runs bundles in a `vm` context whose allowlist omits `process` but

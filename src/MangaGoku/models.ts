@@ -3,7 +3,8 @@
 
 import { DiscoverSectionType } from "@paperback/types";
 
-export const DOMAIN = "https://www.kakamanga.com";
+/** The site moved here from kakamanga.com, which now only redirects. */
+export const DOMAIN = "https://www.mangagoku.com";
 
 export const LANGUAGE = "en";
 
@@ -54,5 +55,21 @@ export interface ChapterListResponse {
   data?: { chapters?: ApiChapter[] };
 }
 
-/** One genre: the site browses `/genre/<id>` and offers no combined query. */
+/**
+ * The schema.org `Book` a title page publishes as JSON-LD: the fields read here. `author` is a
+ * string, a person or a list of either, as schema.org allows all three.
+ */
+export interface BookLd {
+  "@type"?: string;
+  name?: string;
+  image?: string;
+  author?: BookAuthor | BookAuthor[];
+  genre?: string[];
+  description?: string;
+  aggregateRating?: { ratingValue?: string | number; bestRating?: string | number };
+}
+
+type BookAuthor = string | { name?: string };
+
+/** At most one genre, applied together with any title through `/search`. */
 export type SearchMetadata = { genres?: string[] };
