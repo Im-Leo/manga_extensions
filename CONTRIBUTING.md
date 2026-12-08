@@ -69,9 +69,11 @@ bundles in a `vm` context without `process`, so `src/tests/live-tests.ts` reads 
 expected.
 
 The runner discovers only `src/tests/<SourceId>.ts`. Each suite calls `registerSourceTests` from
-`suite.ts`, which adds the checks every source shares: unique interceptor ids, and the live
-end-to-end pass or its recorded skip. Shared modules are tested from `shared-utils.ts` and
-`shared-network.ts`, registered by one source's suite.
+`suite.ts`, which adds the checks every source shares: unique interceptor ids (including those
+inside a `SiteNetwork`), settings that reach the Home sections form for a source declaring
+settings, and the live end-to-end pass or its recorded skip. Shared modules are tested from
+`shared-utils.ts`, `shared-network.ts`, `search-form.ts`, `paging.ts` and `discover-settings.ts`,
+registered by one source's suite.
 
 ### Writing tests
 

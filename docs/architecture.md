@@ -59,24 +59,36 @@ more than one question:
 
 ## Shared utilities
 
-| Module                 | Purpose                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `network.ts`           | request helpers; non-2xx and malformed bodies throw, naming the endpoint; a removed title says to migrate |
-| `interceptor.ts`       | default `Referer` and user agent, and Cloudflare challenges resolved on the challenged URL                |
-| `cache.ts`             | `singleFlight` and `TtlCache`, which coalesce requests made together                                      |
-| `content-rating.ts`    | the rating classifier, the cache of ratings learned from detail pages, and `RatingResolver`               |
-| `rating.ts`            | scores scaled to Paperback's 0-1 rating                                                                   |
-| `listing.ts`           | the scraped listing tile, and the discover item each section type shows for it                            |
-| `text.ts`              | HTML descriptions as plain text, and error messages for forms                                             |
-| `forms/search-form.ts` | the advanced-search form every source configures with declared fields                                     |
-| `url-builder/`         | query-string building for the AsuraScans API, values left as given                                        |
-| `developers.ts`        | the developer credit every manifest carries                                                               |
+| Module                       | Purpose                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `network.ts`                 | request helpers; non-2xx and malformed bodies throw, naming the endpoint; a removed title says to migrate |
+| `interceptor.ts`             | default `Referer` and user agent, Cloudflare challenges, and `SiteNetwork`, a scraping source's setup     |
+| `paging.ts`                  | page and offset cursors, their stop rules, and the ids remembered to drop repeats across pages            |
+| `cache.ts`                   | `singleFlight` and `TtlCache`, which coalesce requests made together                                      |
+| `content-rating.ts`          | the rating classifier, the cache of ratings learned from detail pages, and `RatingResolver`               |
+| `rating.ts`                  | scores scaled to Paperback's 0-1 rating                                                                   |
+| `listing.ts`                 | the scraped listing tile, and the discover item each section type shows for it                            |
+| `text.ts`                    | HTML descriptions as plain text, and error messages for forms                                             |
+| `forms/search-form.ts`       | the advanced-search form every source configures with declared fields, and genre tiles from them          |
+| `forms/discover-settings.ts` | which Home sections show and in what order, and the form that edits it                                    |
+| `url-builder/`               | query-string building for the AsuraScans API, values left as given                                        |
+| `developers.ts`              | the developer credit every manifest carries                                                               |
 
 The search form takes a list of fields: tags, choices, toggles, text, and groups of lists that only
 make sense together. Each field names the metadata key it is saved under and its format, because
 saved searches and discover tiles already hold each source's own shape; the form reads and writes
 that shape, so a source's search code never changes with the form. Each list is drawn as a header
-row that opens its chips in place, since Paperback forms have no dropdown control.
+row that opens its chips in place, since Paperback forms have no dropdown control. Genre carousel
+tiles are built from the same fields, with the metadata the form itself writes for one option, so
+a tile and the form cannot disagree on its shape.
+
+`DiscoverLayout` keeps a source's Home order and hidden sections. Sections a later version adds
+show last, and ids no longer offered are dropped, so a saved layout survives updates. It saves to
+`discover_order` and `discover_hidden` unless a source passes its own store; MangaDex passes one
+over its existing keys.
+
+Paging stays split the same way: whether a site has another page is read from its markup or
+payload by each source, while the cursor arithmetic and stop rules are shared.
 
 Readers fail loudly: an error page or a non-JSON body becomes an error the app can offer to retry,
 never an empty shelf or an empty chapter list.
@@ -90,8 +102,9 @@ a score reports none rather than the lowest rating.
 
 ## Rate limiting
 
-Each source declares a `BasicRateLimiter` in its `main.ts`. All set `ignoreImages: true`, so cover
-and page images bypass the budget; only API and page requests are paced.
+Each scraping source passes its budget to `SiteNetwork`, which builds the `BasicRateLimiter` with
+`ignoreImages: true`, so cover and page images bypass the budget; only API and page requests are
+paced. MangaDex declares its own limiter alongside its specialized interceptors.
 
 | Source      | Requests/sec | Basis                           |
 | ----------- | ------------ | ------------------------------- |

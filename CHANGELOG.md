@@ -10,6 +10,14 @@
   MangaDex 1.2.1, MangaFox 1.3.1 and MangaGoku 1.0.0 use it.
 - MangaGoku 1.0.0: search several genres at once, exclude genres, and filter by type, status and
   sort order.
+- All sources: Home sections can be hidden and reordered from one shared settings form, a draggable
+  list of switches. FlameComics 1.2.1, MangaFox 1.3.1 and MangaGoku 1.0.0 gain a settings screen for
+  it, and AsuraScans 1.3.1 a Home sections row. MangaDex 1.2.1 replaces its up and down buttons with
+  it and keeps saved layouts.
+- Genre carousels on Home: MangaGoku 1.0.0 Genres, FlameComics 1.2.1 Categories and MangaDex 1.2.1
+  Genres are new; each tile, like those of AsuraScans and MangaFox, opens a search with the same
+  filter the search form sets.
+- MangaFox 1.3.1: sharing a title gives its page link.
 - Development: `npm run serve` names the local repository and its extensions as local, so they are
   told apart from the published copies; `npm run serve:pages` serves the build GitHub Pages
   publishes.
@@ -25,6 +33,11 @@
 - FlameComics 1.2.1: the category match mode sits with the categories it applies to. MangaDex
   1.2.1: the include and exclude operators sit together under Tag matching, and empty filters are
   no longer saved as blanks.
+- MangaFox 1.3.1: the titles remembered to skip repeats while paging are capped, instead of growing
+  with every page.
+- Development: paging cursors, Discover layouts and each scraping source's rate limiter, site
+  interceptor and Cloudflare cookie storage are shared modules, with the same interceptor ids, so
+  stored cookies carry over.
 - All sources: ratings are reported on one 0–1 scale. MangaFox and MangaKakalot scores are scaled
   from the site's own scale, AsuraScans now reports the score its API sends, and FlameComics, which
   has no score, reports none instead of the lowest rating.

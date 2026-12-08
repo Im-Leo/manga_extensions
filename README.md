@@ -47,6 +47,15 @@ chosen option again to clear it. **Reset filters**, at the bottom, puts every fi
   chosen, a title search is sorted by relevance and browsing by latest update.
 - **MangaFox**: the site searches one genre at a time, so its genre filter takes one.
 
+Each source's Home page also has a genre carousel (Categories on FlameComics, Types, Genres and
+Status on AsuraScans): tapping a tile opens a search with that filter already set.
+
+### Home sections
+
+Every source lets you choose which Home sections show, and in what order. Open the source's
+settings (on AsuraScans, **Preferences → Home sections**; on MangaDex, **Home**), turn sections off,
+or drag one to a new place. **Reset to default** brings back the original layout.
+
 ### AsuraScans account
 
 Signing in is optional and only syncs your reading progress; everything else works without it.
