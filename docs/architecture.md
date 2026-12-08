@@ -20,13 +20,13 @@ Every extension follows the same layering:
 | `parsers.ts`  | raw HTML/JSON into Paperback domain objects       |
 | `reader.ts`   | page-image extraction, where a site obfuscates it |
 | `urls.ts`     | one named builder per endpoint                    |
-| `forms/`      | settings and advanced-search forms                |
+| `forms/`      | settings forms, and the declared search fields    |
 | `main.ts`     | the `ExtensionImpl`, wiring only                  |
 
 `main.ts` reads as a table of contents; parsing logic does not belong there. URLs are built by named
 functions in `urls.ts`, each pinned by a test, because a URL built inline in an `async` method can
-only be checked by making the request. MangaFox has no `forms/`: it uses the shared single-genre
-search form, because its site filters by one genre at a time.
+only be checked by making the request. A source's `forms/search.ts` only declares its search
+fields; the shared form in `utils/forms/search-form.ts` draws them.
 
 Sources add modules for responsibilities the others lack:
 
@@ -59,18 +59,24 @@ more than one question:
 
 ## Shared utilities
 
-| Module                         | Purpose                                                                                                   |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `network.ts`                   | request helpers; non-2xx and malformed bodies throw, naming the endpoint; a removed title says to migrate |
-| `interceptor.ts`               | default `Referer` and user agent, and Cloudflare challenges resolved on the challenged URL                |
-| `cache.ts`                     | `singleFlight` and `TtlCache`, which coalesce requests made together                                      |
-| `content-rating.ts`            | the rating classifier, the cache of ratings learned from detail pages, and `RatingResolver`               |
-| `rating.ts`                    | scores scaled to Paperback's 0-1 rating                                                                   |
-| `listing.ts`                   | the scraped listing tile, and the discover item each section type shows for it                            |
-| `text.ts`                      | HTML descriptions as plain text, and error messages for forms                                             |
-| `forms/single-genre-search.ts` | the advanced-search form for sites that filter by one genre                                               |
-| `url-builder/`                 | query-string building for the AsuraScans API, values left as given                                        |
-| `developers.ts`                | the developer credit every manifest carries                                                               |
+| Module                 | Purpose                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `network.ts`           | request helpers; non-2xx and malformed bodies throw, naming the endpoint; a removed title says to migrate |
+| `interceptor.ts`       | default `Referer` and user agent, and Cloudflare challenges resolved on the challenged URL                |
+| `cache.ts`             | `singleFlight` and `TtlCache`, which coalesce requests made together                                      |
+| `content-rating.ts`    | the rating classifier, the cache of ratings learned from detail pages, and `RatingResolver`               |
+| `rating.ts`            | scores scaled to Paperback's 0-1 rating                                                                   |
+| `listing.ts`           | the scraped listing tile, and the discover item each section type shows for it                            |
+| `text.ts`              | HTML descriptions as plain text, and error messages for forms                                             |
+| `forms/search-form.ts` | the advanced-search form every source configures with declared fields                                     |
+| `url-builder/`         | query-string building for the AsuraScans API, values left as given                                        |
+| `developers.ts`        | the developer credit every manifest carries                                                               |
+
+The search form takes a list of fields: tags, choices, toggles, text, and groups of lists that only
+make sense together. Each field names the metadata key it is saved under and its format, because
+saved searches and discover tiles already hold each source's own shape; the form reads and writes
+that shape, so a source's search code never changes with the form. Each list is drawn as a header
+row that opens its chips in place, since Paperback forms have no dropdown control.
 
 Readers fail loudly: an error page or a non-JSON body becomes an error the app can offer to retry,
 never an empty shelf or an empty chapter list.

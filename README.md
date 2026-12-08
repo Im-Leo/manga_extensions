@@ -33,14 +33,19 @@ no longer receives updates and can be removed afterward.
 
 ## Using
 
-### Searching MangaGoku
+### Searching
 
-Every filter is a chip in the search form. Tap a genre once to include it and again to exclude it;
-results have every included genre and none of the excluded ones. Below the genres, pick at most one
-type, status and sort order, and tap a chosen chip again to clear it. With no sort chosen, a title
-search is sorted by relevance and browsing by latest update.
+Every source's search filters work the same way. Each filter is a row that names what is chosen;
+tap it to open its options right below it, and tap it again to close them. One filter is open at a
+time. Long lists, such as genres, have a search field at the top that narrows the options as you
+type, and the options you picked stay in view while you search.
 
-MangaFox's site searches one genre at a time, so its form offers a single genre chip.
+Tap a genre or tag once to include it, again to exclude it, and a third time to clear it. Tap a
+chosen option again to clear it. **Reset filters**, at the bottom, puts every filter back.
+
+- **MangaGoku**: results have every included genre and none of the excluded ones. With no sort
+  chosen, a title search is sorted by relevance and browsing by latest update.
+- **MangaFox**: the site searches one genre at a time, so its genre filter takes one.
 
 ### AsuraScans account
 

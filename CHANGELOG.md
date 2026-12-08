@@ -4,9 +4,12 @@
 
 ### Added
 
+- All sources: one search form design. Each filter is a row naming what is chosen, which opens its
+  options in place, one filter at a time; long lists have a search field that narrows the options
+  as you type, and **Reset filters** clears everything. AsuraScans 1.3.1, FlameComics 1.2.1,
+  MangaDex 1.2.1, MangaFox 1.3.1 and MangaGoku 1.0.0 use it.
 - MangaGoku 1.0.0: search several genres at once, exclude genres, and filter by type, status and
-  sort order. Every filter is a chip in the search form: tap a genre once to include it, again to
-  exclude it.
+  sort order.
 - Development: `npm run serve` names the local repository and its extensions as local, so they are
   told apart from the published copies; `npm run serve:pages` serves the build GitHub Pages
   publishes.
@@ -18,7 +21,10 @@
   it as a new source: migrate MangaKakalot titles to MangaGoku with Paperback's Migrate option.
 - MangaGoku 1.0.0: Latest Updates tiles open the title, because the site's tiles no longer link
   their latest chapter.
-- MangaFox 1.3.1: the genre is picked from chips in the search form instead of a separate list.
+- MangaFox 1.3.1: the genre is picked in the new search form instead of a separate list.
+- FlameComics 1.2.1: the category match mode sits with the categories it applies to. MangaDex
+  1.2.1: the include and exclude operators sit together under Tag matching, and empty filters are
+  no longer saved as blanks.
 - All sources: ratings are reported on one 0–1 scale. MangaFox and MangaKakalot scores are scaled
   from the site's own scale, AsuraScans now reports the score its API sends, and FlameComics, which
   has no score, reports none instead of the lowest rating.
