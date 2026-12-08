@@ -2,8 +2,6 @@
 /* Copyright © 2026 Im-Leo */
 
 import {
-  BasicRateLimiter,
-  CookieStorageInterceptor,
   DiscoverSectionType,
   type AdvancedSearchForm,
   type Chapter,
@@ -24,7 +22,7 @@ import {
 import { TtlCache } from "../utils/cache";
 import { DiscoverLayout, DiscoverSettingsForm } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
-import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
+import { SiteNetwork } from "../utils/interceptor";
 import { searchFields } from "./forms/search";
 import { DOMAIN } from "./models";
 import type {
@@ -83,14 +81,11 @@ interface Catalog {
 export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsConfig> {
   private readonly discover = new DiscoverLayout(SECTIONS);
 
-  private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
-    numberOfRequests: 10,
-    bufferInterval: 1,
-    ignoreImages: true,
+  private readonly network = new SiteNetwork({
+    domain: DOMAIN,
+    requestsPerSecond: 10,
+    persistCookies: true,
   });
-
-  private readonly cookieStorage = new CookieStorageInterceptor({ storage: "stateManager" });
-  private readonly interceptor = new SiteInterceptor("main", { domain: DOMAIN });
 
   private readonly nextData = new NextDataClient();
 
@@ -106,9 +101,7 @@ export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsCon
   private readonly catalog = new TtlCache<string, Catalog>(CATALOG_CACHE_TTL_MS, 1);
 
   async initialise(): Promise<void> {
-    this.rateLimiter.registerInterceptor();
-    this.interceptor.registerInterceptor();
-    this.cookieStorage.registerInterceptor();
+    this.network.register();
   }
 
   async cloudflareBypassCompleted(
@@ -116,7 +109,7 @@ export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsCon
     cookies: Cookie[],
     _localStorage: Record<string, string>,
   ): Promise<void> {
-    persistCloudflareCookies(cookies, this.cookieStorage);
+    this.network.cloudflareCompleted(cookies);
   }
 
   /** Latest supplies recency, browse supplies metadata, `/api/series` supplies counts. */

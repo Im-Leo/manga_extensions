@@ -2,8 +2,6 @@
 /* Copyright © 2026 Im-Leo */
 
 import {
-  BasicRateLimiter,
-  CookieStorageInterceptor,
   DiscoverSectionType,
   type Chapter,
   type ChapterDetails,
@@ -25,7 +23,7 @@ import { TtlCache } from "../utils/cache";
 import { ContentRatingCache } from "../utils/content-rating";
 import { DiscoverLayout, DiscoverSettingsForm } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
-import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
+import { SiteNetwork } from "../utils/interceptor";
 import { toDiscoverItem, type ListingEntry } from "../utils/listing";
 import { fetchCheerio, fetchTitlePage } from "../utils/network";
 import { rememberSeen, unseen } from "../utils/paging";
@@ -63,21 +61,15 @@ const DETAIL_PAGE_TTL_MS = 60 * 1000;
 export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
   private readonly discover = new DiscoverLayout(SECTIONS);
 
-  // Paginated chapters cost one request per page, so this budget sets how fast a
-  // chapter opens rather than merely pacing background traffic.
-  private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
-    numberOfRequests: 12,
-    bufferInterval: 1,
-    ignoreImages: true,
-  });
-
-  private readonly interceptor = new SiteInterceptor("main", {
+  private readonly network = new SiteNetwork({
     domain: DOMAIN,
+    // Paginated chapters cost one request per page, so this budget sets how fast a
+    // chapter opens rather than merely pacing background traffic.
+    requestsPerSecond: 12,
     // isAdult unlocks the mature listings.
     cookies: { isAdult: "1" },
+    persistCookies: true,
   });
-
-  private readonly cookieStorage = new CookieStorageInterceptor({ storage: "stateManager" });
 
   /**
    * Details and chapters both parse the title page; opening a title asks for both.
@@ -89,9 +81,7 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
   private readonly ratings = new ContentRatingCache();
 
   async initialise(): Promise<void> {
-    this.rateLimiter.registerInterceptor();
-    this.interceptor.registerInterceptor();
-    this.cookieStorage.registerInterceptor();
+    this.network.register();
   }
 
   async cloudflareBypassCompleted(
@@ -99,7 +89,7 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
     cookies: Cookie[],
     _localStorage: Record<string, string>,
   ): Promise<void> {
-    persistCloudflareCookies(cookies, this.cookieStorage);
+    this.network.cloudflareCompleted(cookies);
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {

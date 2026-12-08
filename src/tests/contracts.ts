@@ -120,6 +120,10 @@ export function assertChapterDetails(details: ChapterDetails, context = "Chapter
  */
 export function assertUniqueInterceptorIds(extension: object, context: string): void {
   const ids = Object.values(extension)
+    .flatMap((value: unknown) => {
+      const grouped = (value as { interceptors?: unknown })?.interceptors;
+      return Array.isArray(grouped) ? (grouped as unknown[]) : [value];
+    })
     .filter((value): value is { id: string } => typeof (value as { id?: unknown })?.id === "string")
     .map((value) => value.id);
 

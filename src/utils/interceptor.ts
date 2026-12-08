@@ -2,10 +2,11 @@
 /* Copyright © 2026 Im-Leo */
 
 import {
+  BasicRateLimiter,
   CloudflareError,
+  CookieStorageInterceptor,
   PaperbackInterceptor,
   type Cookie,
-  type CookieStorageInterceptor,
   type Request,
   type Response,
 } from "@paperback/types";
@@ -130,5 +131,48 @@ export function persistCloudflareCookies(
 ): void {
   for (const cookie of cookies) {
     if (CLOUDFLARE_COOKIE.test(cookie.name)) storage.setCookie(cookie);
+  }
+}
+
+export interface SiteNetworkOptions extends SiteInterceptorOptions {
+  /** The request budget; covers are exempt so a grid never queues behind it. */
+  requestsPerSecond: number;
+  /** Keep a solved Cloudflare challenge across app restarts. */
+  persistCookies?: boolean;
+}
+
+/**
+ * A scraping source's whole network setup: its rate limit, the site interceptor and, for a
+ * Cloudflare-protected site, the cookie storage. The ids stay those the sources registered before,
+ * so stored cookies survive the move.
+ */
+export class SiteNetwork {
+  readonly interceptors: readonly PaperbackInterceptor[];
+  private readonly cookieStorage?: CookieStorageInterceptor;
+
+  constructor({ requestsPerSecond, persistCookies = false, ...site }: SiteNetworkOptions) {
+    const rateLimiter = new BasicRateLimiter("rateLimiter", {
+      numberOfRequests: requestsPerSecond,
+      bufferInterval: 1,
+      ignoreImages: true,
+    });
+    if (persistCookies)
+      this.cookieStorage = new CookieStorageInterceptor({ storage: "stateManager" });
+
+    this.interceptors = [
+      rateLimiter,
+      new SiteInterceptor("main", site),
+      ...(this.cookieStorage ? [this.cookieStorage] : []),
+    ];
+  }
+
+  /** For `initialise`. */
+  register() {
+    for (const interceptor of this.interceptors) interceptor.registerInterceptor();
+  }
+
+  /** For `cloudflareBypassCompleted`. */
+  cloudflareCompleted(cookies: Cookie[]) {
+    if (this.cookieStorage) persistCloudflareCookies(cookies, this.cookieStorage);
   }
 }

@@ -2,7 +2,6 @@
 /* Copyright © 2026 Im-Leo */
 
 import {
-  BasicRateLimiter,
   DiscoverSectionType,
   type AdvancedSearchForm,
   type Chapter,
@@ -25,7 +24,7 @@ import {
 import { TtlCache } from "../utils/cache";
 import { DiscoverLayout } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
-import { SiteInterceptor } from "../utils/interceptor";
+import { SiteNetwork } from "../utils/interceptor";
 import { fetchJSON } from "../utils/network";
 import { TrackingForm } from "./forms/progress";
 import { searchFields } from "./forms/search";
@@ -88,14 +87,7 @@ const SECTIONS: DiscoverSection[] = [
 export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
   private readonly discover = new DiscoverLayout(SECTIONS);
 
-  private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
-    numberOfRequests: 6,
-    bufferInterval: 1,
-    // Covers must not queue behind the request budget; this CDN needs no throttle.
-    ignoreImages: true,
-  });
-
-  private readonly interceptor = new SiteInterceptor("main", { domain: AS_DOMAIN });
+  private readonly network = new SiteNetwork({ domain: AS_DOMAIN, requestsPerSecond: 6 });
 
   private readonly tags = new PersistedTagCache(() => this.fetchTagSections());
 
@@ -105,8 +97,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
   );
 
   async initialise(): Promise<void> {
-    this.rateLimiter.registerInterceptor();
-    this.interceptor.registerInterceptor();
+    this.network.register();
     migrateLegacySession();
   }
 

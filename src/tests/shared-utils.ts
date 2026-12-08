@@ -15,11 +15,12 @@ import {
   UNRATED_LISTING_DEFAULT,
   rateContent,
 } from "../utils/content-rating.js";
-import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor.js";
+import { SiteInterceptor, SiteNetwork, persistCloudflareCookies } from "../utils/interceptor.js";
 import { HttpError } from "../utils/network.js";
 import { normalizeRating } from "../utils/rating.js";
 import { errorMessage, htmlToPlainText } from "../utils/text.js";
 import { rejectionOf } from "./async.js";
+import { assertUniqueInterceptorIds } from "./contracts.js";
 import type { TestSuite } from "./suite.js";
 
 const RATINGS_KEY = "ratings_test";
@@ -303,6 +304,56 @@ export function registerSharedUtilTests(suite: TestSuite): void {
     );
 
     expect(stored).to.deep.equal(["cf_clearance", "__cf_bm", "_cfuvid", "cf_chl_2"]);
+  });
+
+  suite.test("SiteNetwork: registers its parts under the ids sources used before", async () => {
+    const registered: string[] = [];
+    const original = Application.registerInterceptor;
+    Application.registerInterceptor = (id: string) => {
+      registered.push(id);
+    };
+
+    try {
+      new SiteNetwork({ domain: SITE, requestsPerSecond: 5 }).register();
+      expect(registered, "no cookie storage unless asked").to.deep.equal(["rateLimiter", "main"]);
+
+      registered.length = 0;
+      const protectedSite = new SiteNetwork({
+        domain: SITE,
+        requestsPerSecond: 5,
+        persistCookies: true,
+      });
+      protectedSite.register();
+      expect(registered).to.have.lengthOf(3);
+      expect(registered.slice(0, 2)).to.deep.equal(["rateLimiter", "main"]);
+      expect(registered[2], "cookie storage").to.equal(protectedSite.interceptors[2]?.id);
+    } finally {
+      Application.registerInterceptor = original;
+    }
+  });
+
+  suite.test("SiteNetwork: a solved challenge keeps only its Cloudflare cookies", async () => {
+    const network = new SiteNetwork({ domain: SITE, requestsPerSecond: 5, persistCookies: true });
+    network.cloudflareCompleted([cookie("cf_clearance"), cookie("theme")]);
+
+    const storage = network.interceptors[2] as CookieStorageInterceptor;
+    expect(storage.cookies.map(({ name }) => name))
+      .to.include("cf_clearance")
+      .and.not.include("theme");
+
+    expect(() =>
+      new SiteNetwork({ domain: SITE, requestsPerSecond: 5 }).cloudflareCompleted([
+        cookie("cf_clearance"),
+      ]),
+    ).to.not.throw();
+  });
+
+  suite.test("interceptor ids: a clash inside a shared network setup is caught", async () => {
+    const source = {
+      network: new SiteNetwork({ domain: SITE, requestsPerSecond: 5 }),
+      extra: new SiteInterceptor("main", { domain: SITE }),
+    };
+    expect(() => assertUniqueInterceptorIds(source, "clash")).to.throw(/main/);
   });
 
   suite.test("interceptRequest: sets Referer, user agent, and configured cookies", async () => {

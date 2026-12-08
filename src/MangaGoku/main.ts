@@ -2,9 +2,7 @@
 /* Copyright © 2026 Im-Leo */
 
 import {
-  BasicRateLimiter,
   type ContentRating,
-  CookieStorageInterceptor,
   DiscoverSectionType,
   type Chapter,
   type ChapterDetails,
@@ -26,7 +24,7 @@ import { TtlCache } from "../utils/cache";
 import { ContentRatingCache, RatingResolver } from "../utils/content-rating";
 import { DiscoverLayout, DiscoverSettingsForm } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles, type SearchOption } from "../utils/forms/search-form";
-import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
+import { SiteNetwork } from "../utils/interceptor";
 import { fetchCheerio, fetchJSON, fetchTitlePage } from "../utils/network";
 import { nextPage } from "../utils/paging";
 import { searchFields } from "./forms/search";
@@ -64,23 +62,16 @@ const SECTIONS: DiscoverSection[] = [
 export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig> {
   private readonly discover = new DiscoverLayout(SECTIONS);
 
-  private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
+  private readonly network = new SiteNetwork({
+    domain: DOMAIN,
     // Kept below what the site tolerates: this is the one Cloudflare-protected
     // source, and a re-triggered challenge fails it closed rather than slowing it.
-    numberOfRequests: 8,
-    bufferInterval: 1,
-    ignoreImages: true,
-  });
-
-  private readonly interceptor = new SiteInterceptor("main", {
-    domain: DOMAIN,
+    requestsPerSecond: 8,
     // A stale or bad path answers 404 with a page that still parses, so a non-200
     // has to fail loudly rather than yield blank fields.
     requireOk: true,
+    persistCookies: true,
   });
-
-  /** Persists the Cloudflare cookies, so a solved challenge survives an app restart. */
-  private readonly cookieStorage = new CookieStorageInterceptor({ storage: "stateManager" });
 
   private readonly genres = new TtlCache<string, TagSection>(GENRES_TTL_MS, 1);
 
@@ -96,9 +87,7 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
   );
 
   async initialise(): Promise<void> {
-    this.rateLimiter.registerInterceptor();
-    this.interceptor.registerInterceptor();
-    this.cookieStorage.registerInterceptor();
+    this.network.register();
   }
 
   async cloudflareBypassCompleted(
@@ -106,7 +95,7 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
     cookies: Cookie[],
     _localStorage: Record<string, string>,
   ): Promise<void> {
-    persistCloudflareCookies(cookies, this.cookieStorage);
+    this.network.cloudflareCompleted(cookies);
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
