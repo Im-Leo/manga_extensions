@@ -9,8 +9,14 @@ import {
 } from "@paperback/types";
 import { expect } from "chai";
 
+import { searchFields } from "../AsuraScans/forms/search.js";
 import { AsuraScans, AsuraScansExtension } from "../AsuraScans/main.js";
-import { AS_API_DOMAIN, AS_DOMAIN } from "../AsuraScans/models.js";
+import {
+  AS_API_DOMAIN,
+  AS_DOMAIN,
+  TagSectionId,
+  type SearchMetadata,
+} from "../AsuraScans/models.js";
 import {
   latestChapterSubtitle,
   nextListingPage,
@@ -33,11 +39,13 @@ import {
   trendingUrl,
 } from "../AsuraScans/urls.js";
 import { UNRATED_LISTING_DEFAULT } from "../utils/content-rating.js";
+import { SearchForm } from "../utils/forms/search-form.js";
 import { registerAsuraSessionTests } from "./asurascans-session.js";
 import { rejectionOf } from "./async.js";
 import { assertChapter, assertSearchResultItem, assertSourceManga } from "./contracts.js";
 import { withFakeNetwork } from "./fakes/application.js";
 import { FUTURE_DATE, PAST_DATE, makeChapter, makeManga } from "./fixtures/asurascans.js";
+import { changeRow, openFilter, sectionOf, summaryOf, tapChip } from "./forms.js";
 import { TestSuite, registerSourceTests } from "./suite.js";
 
 const SOURCE_MANGA = {
@@ -429,12 +437,105 @@ function registerTagCacheTests(suite: TestSuite): void {
   });
 }
 
+const TAGS = [
+  {
+    id: TagSectionId.Genres,
+    title: "Genres",
+    tags: [
+      { id: "1", title: "Action" },
+      { id: "2", title: "Comedy" },
+    ],
+  },
+  {
+    id: TagSectionId.SeriesStatus,
+    title: "Status",
+    tags: [
+      { id: "ongoing", title: "Ongoing" },
+      { id: "completed", title: "Completed" },
+    ],
+  },
+  {
+    id: TagSectionId.SeriesType,
+    title: "Type",
+    tags: [
+      { id: "manhwa", title: "Manhwa" },
+      { id: "manhua", title: "Manhua" },
+    ],
+  },
+];
+
+/** The form exactly as the extension builds it. */
+const asuraForm = (metadata?: SearchMetadata) =>
+  new SearchForm({ title: "", metadata }, searchFields(TAGS));
+
+function registerSearchFormTests(suite: TestSuite): void {
+  suite.test("search form: a row per filter, and the order as a toggle", async () => {
+    const form = asuraForm();
+
+    expect(sectionOf(form, "filters")?.items.map((row) => row.id)).to.deep.equal([
+      "genres",
+      "seriesStatus",
+      "seriesType",
+    ]);
+    expect(sectionOf(form, "options")?.items.map((row) => row.id)).to.deep.equal(["order"]);
+    expect(form.getSearchQueryMetadata(), "untouched: descending").to.deep.equal({
+      orderIsDescending: true,
+    });
+  });
+
+  suite.test("search form: a saved search keeps its shape", async () => {
+    const saved = {
+      genres: ["1", "2"],
+      seriesStatus: ["completed"],
+      seriesType: ["manhua"],
+      orderIsDescending: false,
+    };
+
+    expect(asuraForm(saved).getSearchQueryMetadata()).to.deep.equal(saved);
+  });
+
+  suite.test("search form: a discover tile's search opens with its value chosen", async () => {
+    const tiles = [
+      ["genres", "1"],
+      ["seriesStatus", "ongoing"],
+      ["seriesType", "manhwa"],
+    ] as const;
+
+    for (const [key, value] of tiles) {
+      expect(asuraForm({ [key]: [value] }).getSearchQueryMetadata(), key).to.deep.equal({
+        [key]: [value],
+        orderIsDescending: true,
+      });
+    }
+  });
+
+  suite.test("search form: several genres, one status and type, and the order", async () => {
+    const form = asuraForm();
+
+    await tapChip(await openFilter(form, "genres"), "genres", "1");
+    await tapChip(await openFilter(form, "genres"), "genres", "2");
+    await tapChip(await openFilter(form, "seriesStatus"), "seriesStatus", "ongoing");
+    await tapChip(await openFilter(form, "seriesStatus"), "seriesStatus", "completed");
+    await tapChip(await openFilter(form, "seriesType"), "seriesType", "manhwa");
+    await changeRow(form, "order", false);
+
+    expect(form.getSearchQueryMetadata()).to.deep.equal({
+      genres: ["1", "2"],
+      seriesStatus: ["completed"],
+      seriesType: ["manhwa"],
+      orderIsDescending: false,
+    });
+    expect(summaryOf(form, "genres")).to.equal("Action, Comedy");
+  });
+}
+
 export async function runTests(logger: TestLogger) {
   const suite = new TestSuite("AsuraScans tests", logger);
 
   registerOfflineTests(suite);
   registerAsuraSessionTests(suite);
   registerTagCacheTests(suite);
+  registerSearchFormTests(suite);
 
   registerSourceTests(suite, AsuraScans, sourceInfo);
 

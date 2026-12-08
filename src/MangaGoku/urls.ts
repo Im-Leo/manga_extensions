@@ -29,16 +29,20 @@ export function chapterUrl(mangaId: string, chapterId: string): string {
 }
 
 /**
- * Title and genre filter one endpoint together; with neither, it lists the latest updates. The
- * older `/search/story/<title>` path sits behind a Cloudflare challenge, this one does not.
+ * The title and every filter go to one endpoint; with none of them, it lists the latest updates.
+ * The older `/search/story/<title>` path sits behind a Cloudflare challenge, this one does not.
  */
 export function searchUrl(query: SearchQuery<SearchMetadata>, page: number): string {
   const url = new URL(DOMAIN).addPathComponent("search");
   const title = query.title?.trim();
-  const genre = query.metadata?.genres?.[0];
+  const { genres = [], exclude = [], type, status, sort } = query.metadata ?? {};
 
   if (title) url.setQueryItem("q", title);
-  if (genre) url.setQueryItem("genres", genre);
+  if (type) url.setQueryItem("type", type);
+  if (status) url.setQueryItem("status", status);
+  if (genres.length > 0) url.setQueryItem("genres", genres.join(","));
+  if (exclude.length > 0) url.setQueryItem("exclude", exclude.join(","));
+  if (sort) url.setQueryItem("sort", sort);
   url.setQueryItem("page", page.toString());
   return url.toString();
 }

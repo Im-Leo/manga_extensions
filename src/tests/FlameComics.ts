@@ -4,8 +4,9 @@
 import { ContentRating, type Chapter, type SourceManga, type TestLogger } from "@paperback/types";
 import { expect } from "chai";
 
+import { searchFields } from "../FlameComics/forms/search.js";
 import { FlameComics } from "../FlameComics/main.js";
-import { CDN, DOMAIN } from "../FlameComics/models.js";
+import { CDN, DOMAIN, FlameFilter, type SearchMetadata } from "../FlameComics/models.js";
 import {
   applyAdvancedFilters,
   buildFilterOptions,
@@ -28,6 +29,7 @@ import {
   seriesShareUrl,
   simpleSeriesUrl,
 } from "../FlameComics/urls.js";
+import { SearchForm } from "../utils/forms/search-form.js";
 import {
   assertChapter,
   assertChapterDetails,
@@ -48,6 +50,7 @@ import {
   makeSeries,
 } from "./fixtures/flamecomics.js";
 import { registerFlameNetworkTests } from "./flamecomics-network.js";
+import { openFilter, rowOf, sectionOf, summaryOf, tapChip } from "./forms.js";
 import { TestSuite, registerSourceTests } from "./suite.js";
 
 const SOURCE_MANGA = {
@@ -259,11 +262,100 @@ function registerOfflineTests(suite: TestSuite): void {
   });
 }
 
+const option = (id: string) => ({ id, value: id.toUpperCase() });
+
+const FILTERS = Object.assign(new FlameFilter(), {
+  categories: [option("action"), option("drama")],
+  types: [option("manhwa"), option("manhua")],
+  status: [option("ongoing"), option("completed")],
+  publisher: [option("flame")],
+  author: [option("kim"), option("lee")],
+  artist: [option("park")],
+  year: [option("2023"), option("2024")],
+  language: [option("english")],
+  country: [option("korea"), option("china")],
+});
+
+/** The form exactly as the extension builds it. */
+const flameForm = (metadata?: SearchMetadata) =>
+  new SearchForm({ title: "", metadata }, searchFields(FILTERS));
+
+function registerSearchFormTests(suite: TestSuite): void {
+  suite.test("search form: a row per filter, categories with their match mode", async () => {
+    const form = flameForm();
+
+    expect(sectionOf(form, "filters")?.items.map((row) => row.id)).to.deep.equal([
+      "categories",
+      "types",
+      "status",
+      "year",
+      "language",
+      "country",
+      "publisher",
+      "author",
+      "artist",
+    ]);
+    const opened = await openFilter(form, "categories");
+    expect(opened.getSections().map((section) => section.id)).to.deep.equal([
+      "filters",
+      "categoryTags",
+      "categoriesMode",
+      "filters-rest",
+      "reset",
+    ]);
+    expect(rowOf(opened, "categories-search"), "two categories need no search").to.equal(undefined);
+    expect(form.getSearchQueryMetadata(), "untouched: any category").to.deep.equal({
+      categoriesMode: "or",
+    });
+  });
+  suite.test("search form: a saved search keeps its shape", async () => {
+    const saved: SearchMetadata = {
+      categories: { action: "included", drama: "excluded" },
+      categoriesMode: "and",
+      types: ["manhwa"],
+      publisher: { flame: "included" },
+      status: ["ongoing", "completed"],
+      author: { kim: "excluded" },
+      artist: { park: "included" },
+      year: ["2024"],
+      language: "english",
+      country: "korea",
+    };
+
+    expect(flameForm(saved).getSearchQueryMetadata()).to.deep.equal(saved);
+  });
+
+  suite.test("search form: open lists edit the search, and headers summarize it", async () => {
+    const form = flameForm();
+
+    const categories = await openFilter(form, "categories");
+    await tapChip(categories, "categoryTags", "drama");
+    await tapChip(categories, "categoryTags", "drama");
+    await tapChip(categories, "categoriesMode", "and");
+    await tapChip(await openFilter(form, "year"), "year", "2023");
+    await tapChip(await openFilter(form, "year"), "year", "2024");
+    await tapChip(await openFilter(form, "country"), "country", "korea");
+    await tapChip(await openFilter(form, "country"), "country", "china");
+    await tapChip(await openFilter(form, "author"), "author", "lee");
+
+    expect(form.getSearchQueryMetadata()).to.deep.equal({
+      categories: { drama: "excluded" },
+      categoriesMode: "and",
+      author: { lee: "included" },
+      year: ["2023", "2024"],
+      country: "china",
+    });
+    expect(summaryOf(form, "categories")).to.equal("without DRAMA · Match all");
+    expect(summaryOf(form, "country")).to.equal("CHINA");
+  });
+}
+
 export async function runTests(logger: TestLogger) {
   const suite = new TestSuite("FlameComics tests", logger);
 
   registerOfflineTests(suite);
   registerFlameNetworkTests(suite);
+  registerSearchFormTests(suite);
 
   registerSourceTests(suite, FlameComics, sourceInfo);
 

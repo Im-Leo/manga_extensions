@@ -1,132 +1,46 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright © 2026 Im-Leo */
 
-import {
-  AdvancedSearchForm,
-  type FormItemElement,
-  type FormSectionElement,
-  type SearchQuery,
-  Section,
-  SelectRow,
-  type TagSection,
-  ToggleRow,
-} from "@paperback/types";
+import type { TagSection } from "@paperback/types";
 
-import { type SearchMetadata, TagSectionId } from "../models";
+import type { SearchField, SearchOption } from "../../utils/forms/search-form";
+import { TagSectionId, type SearchMetadata } from "../models";
 
-/** Genre, status and type selections, applied by the API rather than locally. */
-export class AsuraScansAdvancedSearchForm extends AdvancedSearchForm {
-  private readonly searchMetadata: SearchMetadata;
-  private readonly tags: TagSection[];
+/** Genre, status and type, applied by the API; status and type take one value each. */
+export function searchFields(tags: readonly TagSection[]): SearchField<SearchMetadata>[] {
+  const section = (id: TagSectionId) => tags.find((tag) => tag.id === id);
+  const options = (id: TagSectionId): SearchOption[] =>
+    (section(id)?.tags ?? []).map(({ id: tagId, title }) => ({ id: tagId, title }));
 
-  constructor(searchQuery: SearchQuery<SearchMetadata>, tags: TagSection[]) {
-    super();
-    this.searchMetadata = searchQuery.metadata ?? {};
-    this.tags = tags;
-  }
-
-  getSearchQueryMetadata(): SearchMetadata {
-    return this.searchMetadata;
-  }
-
-  getSections(): FormSectionElement<unknown>[] {
-    return [
-      Section("genres", this.getGenresFilter(this.tags)),
-      Section("seriesStatus", this.getSeriesStatusFilter(this.tags)),
-      Section("seriesType", this.getSeriesTypesFilter(this.tags)),
-      Section("order", this.getOrderFilter()),
-    ];
-  }
-
-  getGenresFilter(tags: TagSection[]): FormItemElement<unknown>[] {
-    const tag = getTagFromTagStore(TagSectionId.Genres, tags);
-    return [
-      SelectRow("genres", {
-        title: tag.title,
-        subtitle: "Select the genre(s) to include in search results",
-        value: this.searchMetadata.genres ?? [],
-        minItemCount: 0,
-        maxItemCount: tag.tags.length,
-        options: tag.tags.map((x) => ({ id: x.id, title: x.title })),
-        onValueChange: Application.Selector(
-          this as AsuraScansAdvancedSearchForm,
-          "handleGenresChange",
-        ),
-      }),
-    ];
-  }
-
-  async handleGenresChange(value: string[]): Promise<void> {
-    this.searchMetadata.genres = value;
-  }
-
-  getSeriesStatusFilter(tags: TagSection[]): FormItemElement<unknown>[] {
-    const tag = getTagFromTagStore(TagSectionId.SeriesStatus, tags);
-    return [
-      SelectRow("seriesStatus", {
-        title: tag.title,
-        subtitle: "Only series with this status; leave empty for any",
-        value: this.searchMetadata.seriesStatus ?? [],
-        minItemCount: 0,
-        maxItemCount: 1,
-        options: tag.tags.map((x) => ({ id: x.id, title: x.title })),
-        onValueChange: Application.Selector(
-          this as AsuraScansAdvancedSearchForm,
-          "handleSeriesStatusChange",
-        ),
-      }),
-    ];
-  }
-
-  async handleSeriesStatusChange(value: string[]): Promise<void> {
-    this.searchMetadata.seriesStatus = value;
-  }
-
-  getSeriesTypesFilter(tags: TagSection[]): FormItemElement<unknown>[] {
-    const tag = getTagFromTagStore(TagSectionId.SeriesType, tags);
-    return [
-      SelectRow("seriesType", {
-        title: "Series Type",
-        subtitle: "Only series of this type; leave empty for any",
-        value: this.searchMetadata.seriesType ?? [],
-        minItemCount: 0,
-        maxItemCount: 1,
-        options: tag.tags.map((x) => ({ id: x.id, title: x.title })),
-        onValueChange: Application.Selector(
-          this as AsuraScansAdvancedSearchForm,
-          "handleSeriesTypeChange",
-        ),
-      }),
-    ];
-  }
-
-  async handleSeriesTypeChange(value: string[]): Promise<void> {
-    this.searchMetadata.seriesType = value;
-  }
-
-  getOrderFilter(): FormItemElement<unknown>[] {
-    return [
-      ToggleRow("order", {
-        title: "Order Descending",
-        subtitle: "Toggle on to sort in descending order",
-        value: this.searchMetadata.orderIsDescending ?? true,
-        onValueChange: Application.Selector(
-          this as AsuraScansAdvancedSearchForm,
-          "handleOrderChange",
-        ),
-      }),
-    ];
-  }
-
-  async handleOrderChange(value: boolean): Promise<void> {
-    this.searchMetadata.orderIsDescending = value;
-  }
-}
-
-/** Tag sections are fetched once and cached; a missing id means that cache is stale. */
-function getTagFromTagStore(tagId: TagSectionId, tags: TagSection[]): TagSection {
-  const section = tags.find((tag) => tag.id === tagId);
-  if (!section) throw new Error(`AsuraScans: tag section not found: ${tagId}`);
-
-  return section;
+  return [
+    {
+      kind: "choice",
+      id: "genres",
+      title: section(TagSectionId.Genres)?.title ?? "Genres",
+      options: options(TagSectionId.Genres),
+      multiple: true,
+      storage: { format: "list", at: "genres" },
+    },
+    {
+      kind: "choice",
+      id: "seriesStatus",
+      title: section(TagSectionId.SeriesStatus)?.title ?? "Status",
+      options: options(TagSectionId.SeriesStatus),
+      storage: { format: "list", at: "seriesStatus" },
+    },
+    {
+      kind: "choice",
+      id: "seriesType",
+      title: section(TagSectionId.SeriesType)?.title ?? "Type",
+      options: options(TagSectionId.SeriesType),
+      storage: { format: "list", at: "seriesType" },
+    },
+    {
+      kind: "toggle",
+      id: "order",
+      title: "Descending order",
+      defaultValue: true,
+      at: "orderIsDescending",
+    },
+  ];
 }

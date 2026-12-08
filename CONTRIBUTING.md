@@ -10,7 +10,8 @@ Requires Node 24 (`.nvmrc`, and `engines` in `package.json`), matching CI.
 ```
 npm ci                 install the toolchain
 npm run bundle         build every extension into bundles/
-npm run serve          serve bundles/ over the LAN
+npm run serve          serve bundles/ over the LAN, labeled as local
+npm run serve:pages    serve bundles/ exactly as GitHub Pages publishes them
 npm test               offline test suite (no network)
 npm run test:live      offline suite plus live network tests
 npm run conformance    tsc + lint + format checks
@@ -18,8 +19,11 @@ npm run format         apply formatting
 npm run logcat -- --ip <device-ip>    stream extension logs from a device
 ```
 
-To try a build on a device: `npm run bundle`, `npm run serve`, add `http://<your-ip>:8080` as a
-repository in Paperback, and reinstall the extension after each rebuild. Avoid
+To try a build on a device: `npm run serve`, add `http://<your-ip>:8080` as a repository in
+Paperback, and reinstall the extension after each rebuild. The local repository and its extensions
+are named "Local Coffee's Extensions" and "<Name> (Local)", so they are told apart from the
+published copies; `scripts/serve-local.mjs` relabels each build, since the toolchain offers no name
+override. `npm run serve:pages` serves the unlabeled build GitHub Pages ships. Avoid
 `paperback-cli serve --watch`; it hangs the server on rebuild.
 
 ## How a build is published
@@ -61,7 +65,7 @@ gate. Pass a source id to run one suite, as in `npm test -- MangaDex`.
 
 Live tests are opt-in through `PB_LIVE=1`, which `run-tests.mjs --live` sets. The runner executes
 bundles in a `vm` context without `process`, so `src/tests/live-tests.ts` reads the flag through
-`globalThis`. MangaKakalot's live steps fail whenever Cloudflare challenges the runner; that is
+`globalThis`. MangaGoku's live steps fail whenever Cloudflare challenges the runner; that is
 expected.
 
 The runner discovers only `src/tests/<SourceId>.ts`. Each suite calls `registerSourceTests` from

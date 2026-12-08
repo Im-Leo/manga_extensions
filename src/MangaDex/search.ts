@@ -10,7 +10,8 @@ import type {
   TagSection,
 } from "@paperback/types";
 
-import { MangaDexAdvancedSearchForm, type MangaDexSearchMetadata } from "./forms/search";
+import { SearchForm } from "../utils/forms/search-form";
+import { searchFields, type MangaDexSearchMetadata } from "./forms/search";
 import { findUuid, UUID_SEARCH_RE } from "./ids";
 import { resolveChapterId, resolveMangaId } from "./legacy";
 import type { Metadata, SearchResponse } from "./models";
@@ -36,8 +37,7 @@ export async function getSearchTags(): Promise<TagSection[]> {
 export async function getAdvancedSearchForm(
   query: SearchQuery<MangaDexSearchMetadata>,
 ): Promise<AdvancedSearchForm> {
-  const tagSections = await getSearchTags();
-  return new MangaDexAdvancedSearchForm(query, tagSections);
+  return new SearchForm(query, searchFields(await getSearchTags()));
 }
 
 export async function getSearchResults(

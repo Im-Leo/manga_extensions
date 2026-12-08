@@ -3,6 +3,8 @@
 
 import { DiscoverSectionType } from "@paperback/types";
 
+import type { SearchOption } from "../utils/forms/search-form";
+
 /** The site moved here from kakamanga.com, which now only redirects. */
 export const DOMAIN = "https://www.mangagoku.com";
 
@@ -71,5 +73,36 @@ export interface BookLd {
 
 type BookAuthor = string | { name?: string };
 
-/** At most one genre, applied together with any title through `/search`. */
-export type SearchMetadata = { genres?: string[] };
+/** The filters `/search` applies together with any title; an absent field is the site's default. */
+export type SearchMetadata = {
+  /** Titles must carry every one of these. */
+  genres?: string[];
+  /** Titles must carry none of these. */
+  exclude?: string[];
+  type?: string;
+  status?: string;
+  sort?: string;
+};
+
+/** Values as `/search` takes them, labeled as the site's own search page shows them. */
+export const SEARCH_TYPES: readonly SearchOption[] = [
+  { id: "manga", title: "Manga" },
+  { id: "manhwa", title: "Manhwa" },
+  { id: "manhua", title: "Manhua" },
+];
+
+export const SEARCH_STATUSES: readonly SearchOption[] = [
+  { id: "ongoing", title: "Ongoing" },
+  { id: "completed", title: "Completed" },
+];
+
+/** No `relevance`: it is already the default for a title search, and means nothing without one. */
+export const SEARCH_SORTS: readonly SearchOption[] = [
+  { id: "latest", title: "Latest" },
+  { id: "newest", title: "Newest" },
+  { id: "az", title: "A → Z" },
+  { id: "chapters", title: "Chapters" },
+  { id: "views", title: "Most viewed" },
+  { id: "follows", title: "Most followed" },
+  { id: "rating", title: "Top rated" },
+];

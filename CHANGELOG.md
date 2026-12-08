@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- MangaGoku 1.0.0: search several genres at once, exclude genres, and filter by type, status and
+  sort order. Every filter is a chip in the search form: tap a genre once to include it, again to
+  exclude it.
+- Development: `npm run serve` names the local repository and its extensions as local, so they are
+  told apart from the published copies; `npm run serve:pages` serves the build GitHub Pages
+  publishes.
+
 ### Changed
 
+- MangaGoku 1.0.0 replaces MangaKakalot. The site rebranded and moved from kakamanga.com to
+  mangagoku.com, and the extension is renamed with it and uses the site's new icon. Paperback treats
+  it as a new source: migrate MangaKakalot titles to MangaGoku with Paperback's Migrate option.
+- MangaGoku 1.0.0: Latest Updates tiles open the title, because the site's tiles no longer link
+  their latest chapter.
+- MangaFox 1.3.1: the genre is picked from chips in the search form instead of a separate list.
 - All sources: ratings are reported on one 0–1 scale. MangaFox and MangaKakalot scores are scaled
   from the site's own scale, AsuraScans now reports the score its API sends, and FlameComics, which
   has no score, reports none instead of the lowest rating.
@@ -31,6 +46,8 @@
 
 ### Fixed
 
+- MangaGoku 1.0.0: after the site's redesign, chapters failed with "no pages found" and discover
+  sections and search came back empty. Library sync was unaffected.
 - FlameComics 1.2.0: filtering by type, status, year, language or country by any value with a space
   or punctuation, such as "South Korea", returned nothing.
 - FlameComics 1.2.0: the Random sort reshuffled on every page, so later pages repeated some titles

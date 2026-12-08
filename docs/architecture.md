@@ -25,8 +25,8 @@ Every extension follows the same layering:
 
 `main.ts` reads as a table of contents; parsing logic does not belong there. URLs are built by named
 functions in `urls.ts`, each pinned by a test, because a URL built inline in an `async` method can
-only be checked by making the request. MangaFox and MangaKakalot have no `forms/`: both use the
-shared single-genre search form.
+only be checked by making the request. MangaFox has no `forms/`: it uses the shared single-genre
+search form, because its site filters by one genre at a time.
 
 Sources add modules for responsibilities the others lack:
 
@@ -87,19 +87,20 @@ a score reports none rather than the lowest rating.
 Each source declares a `BasicRateLimiter` in its `main.ts`. All set `ignoreImages: true`, so cover
 and page images bypass the budget; only API and page requests are paced.
 
-| Source       | Requests/sec | Basis                           |
-| ------------ | ------------ | ------------------------------- |
-| FlameComics  | 10           | plain JSON endpoints            |
-| AsuraScans   | 6            | tolerant CDN                    |
-| MangaDex     | 5            | the documented public API limit |
-| MangaFox     | 12           | measured against the site       |
-| MangaKakalot | 8            | measured against the site       |
+| Source      | Requests/sec | Basis                           |
+| ----------- | ------------ | ------------------------------- |
+| FlameComics | 10           | plain JSON endpoints            |
+| AsuraScans  | 6            | tolerant CDN                    |
+| MangaDex    | 5            | the documented public API limit |
+| MangaFox    | 12           | measured against the site       |
+| MangaGoku   | 8            | measured against the site       |
 
-**MangaKakalot** is the one source Cloudflare challenges in practice. FlameComics and MangaFox sit
+**MangaGoku** is the one source Cloudflare challenges in practice. FlameComics and MangaFox sit
 behind it too and declare the bypass in case it starts challenging them. A re-triggered challenge
-fails MangaKakalot closed rather than slowing it, so its limit stays below what the site absorbed. Cloudflare
-challenges its search but not its listings, details or chapters, and the measurement comes from
-listings; if the source starts failing closed on device, this limit is the first thing to lower.
+fails MangaGoku closed rather than slowing it, so its limit stays below what the site absorbed.
+Cloudflare challenges the site's old `/search/story/<title>` path, which the source no longer uses,
+but not `/search`, listings, details or chapters, and the measurement comes from listings; if the
+source starts failing closed on device, this limit is the first thing to lower.
 
 **MangaFox's** limit governs how fast a chapter opens. A paginated chapter needs one
 `chapterfun.ashx` request per page, behind a single-use key, so `reader.ts` requests page 1 alone
@@ -124,23 +125,24 @@ one. `src/utils/content-rating.ts` enforces two rules:
 site's genre catalog fails the other way, since the catalog always contains "Adult".
 
 **Unknown never reads as safe.** A title with no genres at all rates `UNRATED_LISTING_DEFAULT`, and
-only an unrecognized genre rates `EVERYONE`. MangaFox and MangaKakalot listings carry only title,
+only an unrecognized genre rates `EVERYONE`. MangaFox and MangaGoku listings carry only title,
 cover and latest chapter. Such tiles report `UNRATED_LISTING_DEFAULT` (`MATURE`), so the cost of not knowing
 is a blurred safe cover rather than exposed adult artwork.
 
-| Source                  | Where the rating comes from                                       |
-| ----------------------- | ----------------------------------------------------------------- |
-| MangaDex                | the API's own `contentRating`                                     |
-| AsuraScans, FlameComics | `genres[]` / `categories`+`tags`, present on listings and details |
-| MangaFox, MangaKakalot  | detail genres; genre-browse pages; otherwise the default          |
+| Source                  | Where the rating comes from                                               |
+| ----------------------- | ------------------------------------------------------------------------- |
+| MangaDex                | the API's own `contentRating`                                             |
+| AsuraScans, FlameComics | `genres[]` / `categories`+`tags`, present on listings and details         |
+| MangaFox, MangaGoku     | detail genres; genre-browse and genre-search pages; otherwise the default |
 
 Genres reach the classifier as display names ("Sexual Violence") and as URL slugs
 ("sexual-violence"), so separators are folded before matching. Browsing a genre such as
-`/genre/adult` is evidence about every tile on that page, but only a genre that raises the rating
-counts. `ContentRatingCache` remembers what detail pages teach, so a title moves from the default to
-its real rating once opened.
+`/genre/adult` is evidence about every tile on that page, as is each included genre of a MangaGoku
+search, whose results carry all of them; only a genre that raises the rating counts.
+`ContentRatingCache` remembers what detail pages teach, so a title moves from the default to its
+real rating once opened.
 
-**MangaKakalot resolves listing tiles eagerly.** It reads the detail page of every unrated tile
+**MangaGoku resolves listing tiles eagerly.** It reads the detail page of every unrated tile
 before returning a listing. One `RatingResolver` per extension shares each lookup and a bounded pool
 across listings loading together, because the rate limiter caps requests per second but not how
 many are outstanding. Its learned ratings persist across launches, capped and
@@ -150,5 +152,5 @@ written once per batch.
 24 MB per carousel, which is not a reasonable cost on a phone. A MangaFox tile therefore stays
 `MATURE` until its title has been opened once.
 
-Paperback masks grid tiles by rating but not the featured hero carousel, so MangaKakalot declares no
+Paperback masks grid tiles by rating but not the featured hero carousel, so MangaGoku declares no
 `featured` section; a test pins that.

@@ -40,6 +40,7 @@ import {
   PAGER_ABSENT_HTML,
   PAGER_WITHOUT_HREF_HTML,
 } from "./fixtures/mangafox.js";
+import { openFilter, sectionOf, summaryOf, tapChip } from "./forms.js";
 import { registerMangaFoxReaderTests } from "./mangafox-reader.js";
 import { TestSuite, registerSourceTests } from "./suite.js";
 
@@ -304,7 +305,32 @@ function registerOfflineTests(suite: TestSuite): void {
     const form = await MangaFox.getAdvancedSearchForm({ title: "", metadata: { genres: ["19"] } });
 
     expect(form.getSearchQueryMetadata()).to.deep.equal({ genres: ["19"] });
-    expect(form.getSections().length, "one genre section").to.equal(1);
+    expect(
+      sectionOf(form, "filters")?.items.map((row) => row.id),
+      "one genre row",
+    ).to.deep.equal(["genres"]);
+    expect(summaryOf(form, "genres"), "named by its title").to.not.equal("Any");
+  });
+
+  suite.test("advanced search form: a genre chip replaces the last, and clears", async () => {
+    const form = await MangaFox.getAdvancedSearchForm({ title: "" });
+    expect(form.getSearchQueryMetadata(), "nothing chosen").to.deep.equal({});
+
+    const genres = await openFilter(form, "genres");
+    await tapChip(genres, "genres", "1");
+    await tapChip(genres, "genres", "3");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({ genres: ["3"] });
+
+    await tapChip(genres, "genres", "3");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({});
+  });
+
+  suite.test("advanced search form: a saved genre the list lacks is dropped", async () => {
+    const form = await MangaFox.getAdvancedSearchForm({ title: "", metadata: { genres: ["999"] } });
+
+    const opened = await openFilter(form, "genres");
+    expect(() => opened.getSections(), "the open list still builds").to.not.throw();
+    expect(form.getSearchQueryMetadata()).to.deep.equal({});
   });
 }
 

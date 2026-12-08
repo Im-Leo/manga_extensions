@@ -10,8 +10,9 @@ import {
 import { expect } from "chai";
 import * as cheerio from "cheerio";
 
+import { searchFields } from "../MangaGoku/forms/search.js";
 import { MangaGoku, MangaGokuExtension } from "../MangaGoku/main.js";
-import { DOMAIN } from "../MangaGoku/models.js";
+import { DOMAIN, type SearchMetadata } from "../MangaGoku/models.js";
 import {
   applyLearnedRatings,
   isLastPage,
@@ -32,6 +33,7 @@ import {
   searchUrl,
 } from "../MangaGoku/urls.js";
 import { ContentRatingCache, UNRATED_LISTING_DEFAULT } from "../utils/content-rating.js";
+import { SearchForm } from "../utils/forms/search-form.js";
 import { rejectionOf } from "./async.js";
 import {
   assertDiscoverSectionItem,
@@ -54,6 +56,8 @@ import {
   LISTING_WITH_INVALID_ENTRY_HTML,
   READER_HTML,
 } from "./fixtures/mangagoku.js";
+import { openFilter, sectionOf, summaryOf, tapChip } from "./forms.js";
+import { registerSearchFormTests } from "./search-form.js";
 import { registerSharedNetworkTests } from "./shared-network.js";
 import { registerSharedUtilTests } from "./shared-utils.js";
 import { TestSuite, registerSourceTests } from "./suite.js";
@@ -105,6 +109,24 @@ function registerOfflineTests(suite: TestSuite): void {
   suite.test("urls: a blank title is left out of the search", async () => {
     expect(searchUrl({ title: "   ", metadata: { genres: ["action"] } }, 1)).to.equal(
       `${DOMAIN}/search?genres=action&page=1`,
+    );
+  });
+
+  suite.test("urls: every filter goes to the search, in the site's own order", async () => {
+    const metadata = {
+      genres: ["action", "fantasy"],
+      exclude: ["romance", "harem"],
+      type: "manhwa",
+      status: "completed",
+      sort: "rating",
+    };
+
+    expect(searchUrl({ title: "god", metadata }, 3)).to.equal(
+      `${DOMAIN}/search?q=god&type=manhwa&status=completed&genres=action%2Cfantasy` +
+        `&exclude=romance%2Charem&sort=rating&page=3`,
+    );
+    expect(searchUrl({ title: "", metadata: { exclude: ["romance"] } }, 1)).to.equal(
+      `${DOMAIN}/search?exclude=romance&page=1`,
     );
   });
 
@@ -423,6 +445,81 @@ function registerOfflineTests(suite: TestSuite): void {
   });
 }
 
+/** The form exactly as the extension builds it. */
+const gokuForm = (metadata?: SearchMetadata) =>
+  new SearchForm({ title: "", metadata }, searchFields(GENRE_OPTIONS));
+
+const GENRE_OPTIONS = [
+  { id: "action", title: "Action" },
+  { id: "comedy", title: "Comedy" },
+  { id: "romance", title: "Romance" },
+];
+
+function registerFormTests(suite: TestSuite): void {
+  suite.test("search form: one summary row per filter", async () => {
+    const form = gokuForm();
+
+    expect(sectionOf(form, "filters")?.items.map((row) => row.id)).to.deep.equal([
+      "genres",
+      "type",
+      "status",
+      "sort",
+    ]);
+    expect(summaryOf(form, "genres")).to.equal("Any");
+    expect(summaryOf(form, "sort")).to.equal("Default");
+    expect(form.getSearchQueryMetadata(), "nothing chosen").to.deep.equal({});
+  });
+
+  suite.test("search form: a genre chip cycles include, exclude, clear", async () => {
+    const form = gokuForm();
+    const genres = await openFilter(form, "genres");
+
+    await tapChip(genres, "genres", "action");
+    await tapChip(genres, "genres", "comedy");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({ genres: ["action", "comedy"] });
+
+    await tapChip(genres, "genres", "comedy");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({
+      genres: ["action"],
+      exclude: ["comedy"],
+    });
+    expect(summaryOf(form, "genres")).to.equal("Action · without Comedy");
+
+    await tapChip(genres, "genres", "comedy");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({ genres: ["action"] });
+  });
+
+  suite.test("search form: one type, status and sort at a time; tapping again clears", async () => {
+    const form = gokuForm();
+
+    await tapChip(await openFilter(form, "type"), "type", "manga");
+    await tapChip(await openFilter(form, "type"), "type", "manhwa");
+    await tapChip(await openFilter(form, "status"), "status", "ongoing");
+    await tapChip(await openFilter(form, "sort"), "sort", "rating");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({
+      type: "manhwa",
+      status: "ongoing",
+      sort: "rating",
+    });
+
+    await tapChip(await openFilter(form, "status"), "status", "ongoing");
+    expect(form.getSearchQueryMetadata()).to.deep.equal({ type: "manhwa", sort: "rating" });
+  });
+
+  suite.test("search form: a saved search round-trips", async () => {
+    const metadata = {
+      genres: ["action"],
+      exclude: ["romance"],
+      type: "manhua",
+      status: "completed",
+      sort: "views",
+    };
+
+    const form = gokuForm(metadata);
+    expect(form.getSearchQueryMetadata()).to.deep.equal(metadata);
+  });
+}
+
 function registerRequestTests(suite: TestSuite): void {
   suite.test("requests: the search form reads the genre list once", async () => {
     const extension = new MangaGokuExtension();
@@ -449,10 +546,12 @@ export async function runTests(logger: TestLogger) {
   const suite = new TestSuite("MangaGoku tests", logger);
 
   registerOfflineTests(suite);
+  registerFormTests(suite);
   registerRequestTests(suite);
 
   registerSharedUtilTests(suite);
   registerSharedNetworkTests(suite);
+  registerSearchFormTests(suite);
 
   registerSourceTests(suite, MangaGoku, sourceInfo);
 

@@ -21,8 +21,9 @@ import {
 } from "@paperback/types";
 
 import { TtlCache } from "../utils/cache";
+import { SearchForm } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
-import { FlameAdvancedSearchForm } from "./forms/search";
+import { searchFields } from "./forms/search";
 import { DOMAIN } from "./models";
 import type {
   ChapterReaderResponse,
@@ -162,7 +163,7 @@ export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsCon
     searchQuery: SearchQuery<SearchMetadata>,
   ): Promise<AdvancedSearchForm> {
     const { filters } = await this.loadCatalog();
-    return new FlameAdvancedSearchForm(searchQuery, filters);
+    return new SearchForm(searchQuery, searchFields(filters));
   }
 
   async getSortingOptions(_query: SearchQuery<SearchMetadata>): Promise<SortingOption[]> {

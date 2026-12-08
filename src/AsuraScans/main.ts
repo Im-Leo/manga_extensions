@@ -23,10 +23,11 @@ import {
 } from "@paperback/types";
 
 import { TtlCache } from "../utils/cache";
+import { SearchForm } from "../utils/forms/search-form";
 import { SiteInterceptor } from "../utils/interceptor";
 import { fetchJSON } from "../utils/network";
 import { TrackingForm } from "./forms/progress";
-import { AsuraScansAdvancedSearchForm } from "./forms/search";
+import { searchFields } from "./forms/search";
 import { AsuraSettingForm } from "./forms/settings";
 import {
   AS_DOMAIN,
@@ -161,7 +162,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
   async getAdvancedSearchForm(
     searchQuery: SearchQuery<SearchMetadata>,
   ): Promise<AdvancedSearchForm> {
-    return new AsuraScansAdvancedSearchForm(searchQuery, await this.tags.get());
+    return new SearchForm(searchQuery, searchFields(await this.tags.get()));
   }
 
   async getSortingOptions(_query: SearchQuery<SearchMetadata>): Promise<SortingOption[]> {

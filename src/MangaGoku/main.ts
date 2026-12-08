@@ -22,9 +22,10 @@ import {
 
 import { TtlCache } from "../utils/cache";
 import { ContentRatingCache, RatingResolver } from "../utils/content-rating";
-import { SingleGenreSearchForm } from "../utils/forms/single-genre-search";
+import { SearchForm } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { fetchCheerio, fetchJSON, fetchTitlePage } from "../utils/network";
+import { searchFields } from "./forms/search";
 import {
   DISCOVER_SECTIONS,
   DOMAIN,
@@ -122,7 +123,7 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
       return section;
     });
 
-    return new SingleGenreSearchForm(query, genres.tags, "The site searches one genre at a time");
+    return new SearchForm(query, searchFields(genres.tags));
   }
 
   async getSearchResults(

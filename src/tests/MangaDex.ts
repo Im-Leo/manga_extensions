@@ -12,6 +12,7 @@ import {
 } from "../MangaDex/chapter-helpers.js";
 import { GROUP_SEARCH_PAGE_SIZE, hasNextGroupPage } from "../MangaDex/forms/group-block.js";
 import { swapItems } from "../MangaDex/forms/reorderable.js";
+import { searchFields, type MangaDexSearchMetadata } from "../MangaDex/forms/search.js";
 import { MangaDex } from "../MangaDex/main.js";
 import {
   MANGADEX_DOMAIN,
@@ -47,6 +48,8 @@ import {
   reorderById,
   shouldSkipByCount,
 } from "../MangaDex/utils.js";
+import { SearchForm } from "../utils/forms/search-form.js";
+import { changeRow, openFilter, sectionOf, summaryOf, tapChip } from "./forms.js";
 import { registerMangaDexCollectionTests } from "./mangadex-collections.js";
 import { registerMangaDexLogicTests } from "./mangadex-logic.js";
 import { registerMangaDexRequestTests } from "./mangadex-requests.js";
@@ -404,6 +407,121 @@ function registerContractTests(suite: TestSuite): void {
   });
 }
 
+const TAG_SECTIONS = [
+  {
+    id: "content_rating",
+    title: "Content Rating",
+    tags: [
+      { id: "rating-safe", title: "Safe" },
+      { id: "rating-erotica", title: "Erotica (Blocked in settings)" },
+    ],
+  },
+  {
+    id: "genre",
+    title: "Genre",
+    tags: [
+      { id: "g-action", title: "Action" },
+      { id: "g-drama", title: "Drama" },
+    ],
+  },
+];
+
+/** The form exactly as the extension builds it. */
+const dexForm = (metadata?: MangaDexSearchMetadata) =>
+  new SearchForm({ title: "", metadata }, searchFields(TAG_SECTIONS));
+
+/** What an untouched form writes, which the search reads as its defaults. */
+const DEX_DEFAULTS = {
+  includeOperator: ["AND"],
+  excludeOperator: ["OR"],
+  hasAvailableChapters: true,
+};
+
+function registerSearchFormTests(suite: TestSuite): void {
+  suite.test(
+    "search form: tag groups, tag matching and lists as rows; the rest inline",
+    async () => {
+      const form = dexForm();
+
+      expect(sectionOf(form, "filters")?.items.map((row) => row.id)).to.deep.equal([
+        "tags-content_rating",
+        "tags-genre",
+        "tagMatching",
+        "demographics",
+        "statuses",
+        "originalLanguages",
+      ]);
+      expect(sectionOf(form, "options")?.items.map((row) => [row.id, row.type])).to.deep.equal([
+        ["hasAvailableChapters", "toggleRow"],
+        ["year", "inputRow"],
+        ["authorOrArtist", "inputRow"],
+        ["group", "inputRow"],
+      ]);
+      expect(summaryOf(form, "tagMatching"), "the API defaults").to.equal(
+        "All included · Any excluded",
+      );
+      expect(form.getSearchQueryMetadata()).to.deep.equal(DEX_DEFAULTS);
+    },
+  );
+  suite.test("search form: a saved search keeps its shape", async () => {
+    const saved: MangaDexSearchMetadata = {
+      includeOperator: ["OR"],
+      excludeOperator: ["AND"],
+      tagsByGroup: {
+        content_rating: { "rating-erotica": "excluded" },
+        genre: { "g-action": "included", "g-drama": "excluded" },
+      },
+      demographics: ["shounen"],
+      statuses: ["ongoing", "completed"],
+      originalLanguages: ["ko"],
+      year: "2024",
+      hasAvailableChapters: false,
+      authorOrArtist: "https://mangadex.org/author/x",
+      group: "a-group-id",
+    };
+
+    expect(dexForm(saved).getSearchQueryMetadata()).to.deep.equal(saved);
+  });
+
+  suite.test("search form: a search the old form saved, empties and all, reopens", async () => {
+    const saved: MangaDexSearchMetadata = {
+      ...DEX_DEFAULTS,
+      tagsByGroup: { genre: {} },
+      demographics: [],
+      statuses: [],
+      originalLanguages: [],
+      year: "",
+      authorOrArtist: "",
+      group: "",
+    };
+
+    expect(dexForm(saved).getSearchQueryMetadata()).to.deep.equal(DEX_DEFAULTS);
+  });
+
+  suite.test("search form: open lists and inline rows edit the search", async () => {
+    const form = dexForm();
+
+    const genres = await openFilter(form, "tags-genre");
+    await tapChip(genres, "tags-genre", "g-drama");
+    await tapChip(genres, "tags-genre", "g-drama");
+    await tapChip(await openFilter(form, "tagMatching"), "includeOperator", "OR");
+    await tapChip(await openFilter(form, "statuses"), "statuses", "hiatus");
+    await changeRow(form, "year", "1999");
+    await changeRow(form, "hasAvailableChapters", false);
+
+    expect(form.getSearchQueryMetadata()).to.deep.equal({
+      includeOperator: ["OR"],
+      excludeOperator: ["OR"],
+      tagsByGroup: { genre: { "g-drama": "excluded" } },
+      statuses: ["hiatus"],
+      year: "1999",
+      hasAvailableChapters: false,
+    });
+    expect(summaryOf(form, "tags-genre")).to.equal("without Drama");
+    expect(summaryOf(form, "tagMatching")).to.equal("Any included · Any excluded");
+  });
+}
+
 export async function runTests(logger: TestLogger) {
   const suite = new TestSuite("MangaDex tests", logger);
 
@@ -444,6 +562,7 @@ export async function runTests(logger: TestLogger) {
     expect(item?.subtitle).to.contain("42");
   });
 
+  registerSearchFormTests(suite);
   registerMangaDexCollectionTests(suite);
   registerMangaDexLogicTests(suite);
   registerMangaDexRequestTests(suite);
