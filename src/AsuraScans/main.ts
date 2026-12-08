@@ -114,10 +114,6 @@ export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
     return new AsuraSettingForm(this.discover);
   }
 
-  getMangaShareUrl(mangaId: string): string {
-    return `${AS_DOMAIN}/comics/${mangaId}`;
-  }
-
   async getDiscoverSections(): Promise<DiscoverSection[]> {
     return this.discover.arrange(SECTIONS);
   }

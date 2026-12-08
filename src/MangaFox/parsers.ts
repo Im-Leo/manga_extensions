@@ -7,6 +7,7 @@ import type { CheerioAPI } from "cheerio";
 import { rateContent, type ContentRatingCache } from "../utils/content-rating";
 import type { ListingEntry } from "../utils/listing";
 import { normalizeRating } from "../utils/rating";
+import { mangaUrl } from "./urls";
 
 /**
  * The site ships two listing templates differing only in class prefix and where
@@ -118,6 +119,7 @@ export function parseMangaDetails(
         $(".detail-info-cover-img", $(".detail-info-cover")).attr("src") ?? "",
       ),
       synopsis: $("p.fullcontent").text().trim(),
+      shareUrl: mangaUrl(mangaId),
       rating: normalizeRating(
         Number($("span.item-score", section).text().trim().replace(",", ".")),
         5,

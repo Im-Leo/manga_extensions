@@ -82,6 +82,7 @@ export function assertSourceManga(manga: SourceManga, context = "SourceManga"): 
     .and.not.equal("");
   expect(info.contentRating, `${context}: contentRating must be set`).to.not.equal(undefined);
   assertLoadableImage(info.thumbnailUrl, context);
+  expect(info.shareUrl, `${context}: shareUrl must be an https link`).to.match(/^https:\/\/\S+$/);
 }
 
 export function assertChapter(chapter: Chapter, context = "Chapter"): void {
