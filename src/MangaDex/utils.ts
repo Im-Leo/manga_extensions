@@ -4,6 +4,7 @@
 import { distance as levenshtein } from "fastest-levenshtein";
 import { stemmer } from "stemmer";
 
+import { nextOffset } from "../utils/paging";
 import type { Metadata } from "./models";
 
 /** MangaDex rejects an offset at or beyond this. */
@@ -43,14 +44,6 @@ export function reorderById<T extends { id: string }>(
   });
 }
 
-/** Enough to cover any scroll a reader makes, bounded because it rides along in every page's metadata. */
-const SHOWN_IDS_CAP = 1000;
-
-/** The titles shown so far, for the next page of a chapter feed to leave out. */
-export function rememberShown(shown: readonly string[], added: readonly string[]): string[] {
-  return [...shown, ...added].slice(-SHOWN_IDS_CAP);
-}
-
 /** Undefined ends paging: a short page, the total reached, or the offset cap. */
 export function computeNextMetadata(
   offset: number,
@@ -58,11 +51,7 @@ export function computeNextMetadata(
   total: number | undefined,
   pageSize: number,
 ): Metadata | undefined {
-  if (returned < pageSize) return undefined;
-  if (typeof total === "number" && offset + returned >= total) return undefined;
-  const nextOffset = offset + pageSize;
-  if (nextOffset >= MAX_API_OFFSET) return undefined;
-  return { offset: nextOffset };
+  return nextOffset({ offset, received: returned, total, pageSize, maxOffset: MAX_API_OFFSET });
 }
 
 /** Anchored to the start of the UTC day; the API rejects milliseconds and a zone. */

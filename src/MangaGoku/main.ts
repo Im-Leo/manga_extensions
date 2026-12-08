@@ -26,6 +26,7 @@ import { ContentRatingCache, RatingResolver } from "../utils/content-rating";
 import { SearchForm, findField, genreTiles, type SearchOption } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { fetchCheerio, fetchJSON, fetchTitlePage } from "../utils/network";
+import { nextPage } from "../utils/paging";
 import { searchFields } from "./forms/search";
 import {
   DISCOVER_SECTIONS,
@@ -121,7 +122,7 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
 
     return {
       items: await this.withRealRatings(parseDiscoverSectionItems($, section, this.ratings)),
-      metadata: isLastPage($, page) ? undefined : { page: page + 1 },
+      metadata: nextPage(page, !isLastPage($, page)),
     };
   }
 
@@ -150,7 +151,7 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
       items: await this.withRealRatings(
         parseSearchResults($, this.ratings, query.metadata?.genres ?? []),
       ),
-      metadata: isLastPage($, page) ? undefined : { page: page + 1 },
+      metadata: nextPage(page, !isLastPage($, page)),
     };
   }
 

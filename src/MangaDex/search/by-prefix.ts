@@ -3,12 +3,13 @@
 
 import type { PagedResults, SearchResultItem } from "@paperback/types";
 
+import { rememberSeen } from "../../utils/paging";
 import { fetchCustomListMangaIds } from "../curated-lists";
 import type { ChapterResponse, Metadata } from "../models";
 import { fetchJSON } from "../network";
 import { collectUniqueMangaIdsFromChapters } from "../relationships";
 import { buildLatestChaptersUrl } from "../urls";
-import { computeNextMetadata, MANGA_PAGE_LIMIT, rememberShown } from "../utils";
+import { computeNextMetadata, MANGA_PAGE_LIMIT } from "../utils";
 import { fetchAndEnrichOrderedMangaIds } from "./fetchers";
 
 /**
@@ -57,7 +58,7 @@ export async function searchByUploader(
     }
 
     const { ids: orderedMangaIds } = collectUniqueMangaIdsFromChapters(chapters, shown);
-    shown = rememberShown(shown, orderedMangaIds);
+    shown = rememberSeen(shown, orderedMangaIds);
 
     const items = await fetchAndEnrichOrderedMangaIds(orderedMangaIds, ratings, languages);
     if (items.length > 0 || nextMetadata === undefined) {

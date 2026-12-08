@@ -39,17 +39,14 @@ export const LAYOUT_DETAILED: ListingLayout = {
   subtitle: "ul.manga-list-4-item-part > li",
 };
 
-/** `seenIds` is carried across pages and mutated here, since pages repeat entries. */
+/** Every complete tile on the page; pages repeat entries, which the caller drops. */
 export function parseListing(
   $: CheerioAPI,
   layout: ListingLayout,
-  seenIds: string[],
   ratings: ContentRatingCache,
   browsedGenres: readonly string[] = [],
 ): ListingEntry[] {
   const entries: ListingEntry[] = [];
-  // The carried list grows by a page of ids each page; a set keeps each check constant.
-  const seen = new Set(seenIds);
 
   $(layout.item).each((_, element) => {
     const link = $(layout.link, element).first();
@@ -57,10 +54,8 @@ export function parseListing(
     const title = link.attr("title")?.trim() ?? "";
     const imageUrl = secureUrl($(layout.cover, element).attr("src") ?? "");
 
-    if (!mangaId || !title || !imageUrl || seen.has(mangaId)) return;
+    if (!mangaId || !title || !imageUrl) return;
 
-    seen.add(mangaId);
-    seenIds.push(mangaId);
     entries.push({
       mangaId,
       title,

@@ -3,6 +3,7 @@
 
 import type { PagedResults, SearchQuery, SearchResultItem, SortingOption } from "@paperback/types";
 
+import { nextPage } from "../utils/paging";
 import type { FlameFilter, Metadata, SearchMetadata, SortableListItem } from "./models";
 import { applyAdvancedFilters, toSearchResultItem } from "./parsers";
 
@@ -59,10 +60,8 @@ export function searchCatalog(
     .slice(startIndex, endIndex)
     .map((c) => toSearchResultItem(c, sortingOption));
 
-  return {
-    items,
-    metadata: endIndex < candidates.length ? { page: page + 1, seed } : undefined,
-  };
+  const next = nextPage(page, endIndex < candidates.length);
+  return { items, metadata: next && { ...next, seed } };
 }
 
 /** A fresh seed for a random ordering that later pages must repeat. */

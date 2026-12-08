@@ -9,6 +9,7 @@ import {
 } from "@paperback/types";
 
 import { findField, genreTiles } from "../utils/forms/search-form";
+import { rememberSeen } from "../utils/paging";
 import { ensureCuratedListIds, fetchCustomListMangaIds } from "./curated-lists";
 import { searchFields } from "./forms/search";
 import type { ChapterResponse, Metadata, SearchResponse } from "./models";
@@ -41,7 +42,6 @@ import {
   MANGA_PAGE_LIMIT,
   chunk,
   computeNextMetadata,
-  rememberShown,
   formatCreatedAtSince,
   parseDateOrEpoch,
   reorderById,
@@ -293,7 +293,7 @@ async function getLatestUpdatesItems(
   );
   const nextPage = nextMetadata && {
     ...nextMetadata,
-    shownMangaIds: rememberShown(shown, orderedMangaIds),
+    shownMangaIds: rememberSeen(shown, orderedMangaIds),
   };
 
   if (orderedMangaIds.length === 0) {

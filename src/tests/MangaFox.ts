@@ -24,6 +24,7 @@ import {
 import sourceInfo from "../MangaFox/pbconfig.js";
 import { chapterUrl, directoryUrl, mangaUrl, releasesUrl, searchUrl } from "../MangaFox/urls.js";
 import { ContentRatingCache, UNRATED_LISTING_DEFAULT } from "../utils/content-rating.js";
+import { rememberSeen, unseen } from "../utils/paging.js";
 import { rejectionOf } from "./async.js";
 import { assertDiscoverSectionItem, assertSourceManga } from "./contracts.js";
 import { withFakeNetwork } from "./fakes/application.js";
@@ -56,6 +57,11 @@ const SOURCE_MANGA = {
  */
 const LIVE_MANGA_ID = "onepunch_man";
 
+/** One page of the compact listing fixture, parsed afresh. */
+const compactPage = () =>
+  parseListing(cheerio.load(COMPACT_LISTING_HTML), LAYOUT_COMPACT, new ContentRatingCache());
+const idOf = (entry: { mangaId: string }) => entry.mangaId;
+
 function registerOfflineTests(suite: TestSuite): void {
   suite.test("parseListing: compact layout", async () => {
     // Listing markup here carries title, cover, chapter and a star score, but no
@@ -63,7 +69,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const entries = parseListing(
       cheerio.load(COMPACT_LISTING_HTML),
       LAYOUT_COMPACT,
-      [],
       new ContentRatingCache(),
     );
 
@@ -90,7 +95,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const entries = parseListing(
       cheerio.load(COMPACT_LISTING_HTML),
       LAYOUT_COMPACT,
-      [],
       new ContentRatingCache(),
     );
     expect(entries.map((entry) => entry.imageUrl)).to.deep.equal([
@@ -112,7 +116,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const entries = parseListing(
       cheerio.load(DETAILED_LISTING_HTML),
       LAYOUT_DETAILED,
-      [],
       new ContentRatingCache(),
     );
 
@@ -125,7 +128,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const entries = parseListing(
       cheerio.load(COMPACT_LISTING_HTML),
       LAYOUT_COMPACT,
-      [],
       new ContentRatingCache(),
     );
 
@@ -141,7 +143,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const adult = parseListing(
       cheerio.load(COMPACT_LISTING_HTML),
       LAYOUT_COMPACT,
-      [],
       new ContentRatingCache(),
       ["Adult"],
     );
@@ -153,7 +154,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const comedy = parseListing(
       cheerio.load(COMPACT_LISTING_HTML),
       LAYOUT_COMPACT,
-      [],
       new ContentRatingCache(),
       ["Comedy"],
     );
@@ -165,29 +165,19 @@ function registerOfflineTests(suite: TestSuite): void {
 
   suite.test("content rating: a rating learned from details reaches later tiles", async () => {
     const ratings = new ContentRatingCache();
-    const before = parseListing(cheerio.load(COMPACT_LISTING_HTML), LAYOUT_COMPACT, [], ratings)[0];
+    const before = parseListing(cheerio.load(COMPACT_LISTING_HTML), LAYOUT_COMPACT, ratings)[0];
     expect(before?.contentRating, "not yet known").to.equal(UNRATED_LISTING_DEFAULT);
 
     parseMangaDetails(cheerio.load(DETAIL_SAFE_HTML), before?.mangaId ?? "", ratings);
 
-    const after = parseListing(cheerio.load(COMPACT_LISTING_HTML), LAYOUT_COMPACT, [], ratings)[0];
+    const after = parseListing(cheerio.load(COMPACT_LISTING_HTML), LAYOUT_COMPACT, ratings)[0];
     expect(after?.contentRating, "learned from the detail page").to.equal(ContentRating.EVERYONE);
   });
 
-  suite.test("parseListing: de-duplicates across pages via seenIds", async () => {
-    const seenIds: string[] = [];
-    const first = parseListing(
-      cheerio.load(COMPACT_LISTING_HTML),
-      LAYOUT_COMPACT,
-      seenIds,
-      new ContentRatingCache(),
-    );
-    const second = parseListing(
-      cheerio.load(COMPACT_LISTING_HTML),
-      LAYOUT_COMPACT,
-      seenIds,
-      new ContentRatingCache(),
-    );
+  suite.test("listing pages: titles an earlier page showed are left out", async () => {
+    const first = unseen(compactPage(), [], idOf);
+    const seenIds = rememberSeen([], first.map(idOf));
+    const second = unseen(compactPage(), seenIds, idOf);
 
     expect(first).to.have.lengthOf(2);
     expect(second, "already-seen entries must be suppressed").to.have.lengthOf(0);
@@ -198,7 +188,6 @@ function registerOfflineTests(suite: TestSuite): void {
     const entries = parseListing(
       cheerio.load(LISTING_MISSING_COVER_HTML),
       LAYOUT_DETAILED,
-      [],
       new ContentRatingCache(),
     );
     expect(entries).to.have.lengthOf(0);

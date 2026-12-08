@@ -26,6 +26,7 @@ import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { toDiscoverItem, type ListingEntry } from "../utils/listing";
 import { fetchCheerio, fetchTitlePage } from "../utils/network";
+import { rememberSeen, unseen } from "../utils/paging";
 import { searchFields } from "./forms/search";
 import { DOMAIN, GENRES, type Metadata, type SearchMetadata } from "./models";
 import {
@@ -112,21 +113,20 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
     switch (section.id) {
       case SECTION_HOT: {
         const $ = await fetchCheerio(DOMAIN);
-        return {
-          items: toItems(parseListing($, LAYOUT_COMPACT, seenIds, this.ratings), section.type),
-        };
+        const entries = unseen(parseListing($, LAYOUT_COMPACT, this.ratings), [], idOf);
+        return { items: toItems(entries, section.type) };
       }
 
       case SECTION_NEW: {
         const $ = await fetchCheerio(directoryUrl(page));
-        const items = parseListing($, LAYOUT_COMPACT_WITH_CHAPTER, seenIds, this.ratings);
-        return { items: toItems(items, section.type), metadata: nextMetadata($, page, seenIds) };
+        const entries = parseListing($, LAYOUT_COMPACT_WITH_CHAPTER, this.ratings);
+        return pageOf($, page, seenIds, entries, (fresh) => toItems(fresh, section.type));
       }
 
       case SECTION_LATEST: {
         const $ = await fetchCheerio(releasesUrl(page));
-        const items = parseListing($, LAYOUT_DETAILED, seenIds, this.ratings);
-        return { items: toItems(items, section.type), metadata: nextMetadata($, page, seenIds) };
+        const entries = parseListing($, LAYOUT_DETAILED, this.ratings);
+        return pageOf($, page, seenIds, entries, (fresh) => toItems(fresh, section.type));
       }
 
       default:
@@ -151,16 +151,8 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
 
     const $ = await fetchCheerio(searchUrl(query.title, genre, page));
 
-    return {
-      items: parseListing(
-        $,
-        LAYOUT_DETAILED,
-        seenIds,
-        this.ratings,
-        genreTitle ? [genreTitle] : [],
-      ),
-      metadata: nextMetadata($, page, seenIds),
-    };
+    const entries = parseListing($, LAYOUT_DETAILED, this.ratings, genreTitle ? [genreTitle] : []);
+    return pageOf($, page, seenIds, entries, (fresh) => fresh);
   }
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
@@ -189,13 +181,24 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
   }
 }
 
-function nextMetadata(
+const idOf = (entry: ListingEntry) => entry.mangaId;
+
+/** A page without the titles earlier pages showed, and the cursor that remembers them. */
+function pageOf<T>(
   $: Parameters<typeof parseNextPage>[0],
   page: number,
-  seenIds: string[],
-): Metadata | undefined {
+  seenIds: readonly string[],
+  entries: ListingEntry[],
+  present: (fresh: ListingEntry[]) => T[],
+): PagedResults<T> {
+  const fresh = unseen(entries, seenIds, idOf);
   const next = parseNextPage($, page);
-  return next ? { page: next, collectedIds: seenIds } : undefined;
+  return {
+    items: present(fresh),
+    metadata: next
+      ? { page: next, collectedIds: rememberSeen(seenIds, fresh.map(idOf)) }
+      : undefined,
+  };
 }
 
 export const MangaFox = new MangaFoxExtension();

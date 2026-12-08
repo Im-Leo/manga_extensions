@@ -57,6 +57,7 @@ import {
   READER_HTML,
 } from "./fixtures/mangagoku.js";
 import { openFilter, sectionOf, summaryOf, tapChip } from "./forms.js";
+import { registerPagingTests } from "./paging.js";
 import { registerSearchFormTests } from "./search-form.js";
 import { registerSharedNetworkTests } from "./shared-network.js";
 import { registerSharedUtilTests } from "./shared-utils.js";
@@ -560,6 +561,7 @@ export async function runTests(logger: TestLogger) {
   registerSharedUtilTests(suite);
   registerSharedNetworkTests(suite);
   registerSearchFormTests(suite);
+  registerPagingTests(suite);
 
   registerSourceTests(suite, MangaGoku, sourceInfo);
 

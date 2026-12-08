@@ -10,6 +10,7 @@ import type {
 } from "@paperback/types";
 
 import { rateContent } from "../utils/content-rating";
+import { nextOffset } from "../utils/paging";
 import { normalizeRating } from "../utils/rating";
 import { htmlToPlainText } from "../utils/text";
 import {
@@ -45,8 +46,11 @@ export function nextListingPage(
   listing: AsuraSearchResult,
   offset: number,
 ): AsuraPaging | undefined {
-  const count = listing.data?.length ?? 0;
-  return listing.meta?.has_more && count > 0 ? { offset: offset + count } : undefined;
+  return nextOffset({
+    offset,
+    received: listing.data?.length ?? 0,
+    hasMore: listing.meta?.has_more === true,
+  });
 }
 
 /** Genres ship on listing items as well as details, so tiles rate as accurately. */
