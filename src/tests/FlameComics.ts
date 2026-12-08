@@ -1,7 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright © 2026 Im-Leo */
 
-import { ContentRating, type Chapter, type SourceManga, type TestLogger } from "@paperback/types";
+import {
+  ContentRating,
+  DiscoverSectionType,
+  type Chapter,
+  type SourceManga,
+  type TestLogger,
+} from "@paperback/types";
 import { expect } from "chai";
 
 import { searchFields } from "../FlameComics/forms/search.js";
@@ -29,7 +35,7 @@ import {
   seriesShareUrl,
   simpleSeriesUrl,
 } from "../FlameComics/urls.js";
-import { SearchForm } from "../utils/forms/search-form.js";
+import { SearchForm, findField, genreTiles } from "../utils/forms/search-form.js";
 import {
   assertChapter,
   assertChapterDetails,
@@ -281,6 +287,23 @@ const flameForm = (metadata?: SearchMetadata) =>
   new SearchForm({ title: "", metadata }, searchFields(FILTERS));
 
 function registerSearchFormTests(suite: TestSuite): void {
+  suite.test("discover: a Categories carousel of tiles that search one category", async () => {
+    const sections = await FlameComics.getDiscoverSections();
+    expect(sections.map((section) => [section.id, section.type])).to.deep.include([
+      "categories",
+      DiscoverSectionType.genres,
+    ]);
+
+    const tiles = genreTiles(findField(searchFields(FILTERS), "categoryTags"));
+    expect(
+      tiles.map((tile) => (tile.type === "genresCarouselItem" ? tile.name : "")),
+    ).to.deep.equal(["ACTION", "DRAMA"]);
+    const first = tiles[0];
+    expect(first?.type === "genresCarouselItem" && first.searchQuery.metadata).to.deep.equal({
+      categories: { action: "included" },
+    });
+  });
+
   suite.test("search form: a row per filter, categories with their match mode", async () => {
     const form = flameForm();
 

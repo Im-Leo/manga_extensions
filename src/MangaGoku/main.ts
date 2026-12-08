@@ -5,6 +5,7 @@ import {
   BasicRateLimiter,
   type ContentRating,
   CookieStorageInterceptor,
+  DiscoverSectionType,
   type Chapter,
   type ChapterDetails,
   type Cookie,
@@ -22,7 +23,7 @@ import {
 
 import { TtlCache } from "../utils/cache";
 import { ContentRatingCache, RatingResolver } from "../utils/content-rating";
-import { SearchForm } from "../utils/forms/search-form";
+import { SearchForm, findField, genreTiles, type SearchOption } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { fetchCheerio, fetchJSON, fetchTitlePage } from "../utils/network";
 import { searchFields } from "./forms/search";
@@ -49,6 +50,7 @@ import { chapterListUrl, chapterUrl, homeUrl, listingUrl, mangaUrl, searchUrl } 
 
 /** The genre list changes rarely; reading it costs the whole homepage. */
 const GENRES_TTL_MS = 6 * 60 * 60 * 1000;
+const SECTION_GENRES = "genres";
 
 export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig> {
   private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
@@ -97,13 +99,20 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
-    return DISCOVER_SECTIONS.map(({ id, title, type }) => ({ id, title, type }));
+    return [
+      ...DISCOVER_SECTIONS.map(({ id, title, type }) => ({ id, title, type })),
+      { id: SECTION_GENRES, title: "Genres", type: DiscoverSectionType.genres },
+    ];
   }
 
   async getDiscoverSectionItems(
     section: DiscoverSection,
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
+    if (section.id === SECTION_GENRES) {
+      return { items: genreTiles(findField(searchFields(await this.loadGenres()), "genres")) };
+    }
+
     const definition = DISCOVER_SECTIONS.find(({ id }) => id === section.id);
     if (!definition) throw new Error(`MangaGoku: unknown discover section: ${section.id}`);
 
@@ -117,13 +126,17 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
   }
 
   async getAdvancedSearchForm(query: SearchQuery<SearchMetadata>): Promise<AdvancedSearchForm> {
-    const genres = await this.genres.get("genres", async () => {
-      const section = parseGenres(await fetchCheerio(homeUrl()));
-      section.tags.sort((a, b) => a.title.localeCompare(b.title));
-      return section;
-    });
+    return new SearchForm(query, searchFields(await this.loadGenres()));
+  }
 
-    return new SearchForm(query, searchFields(genres.tags));
+  /** The site's genre menu, alphabetized; the search form and the genre tiles both read it. */
+  private async loadGenres(): Promise<SearchOption[]> {
+    const section = await this.genres.get("genres", async () => {
+      const genres = parseGenres(await fetchCheerio(homeUrl()));
+      genres.tags.sort((a, b) => a.title.localeCompare(b.title));
+      return genres;
+    });
+    return section.tags;
   }
 
   async getSearchResults(

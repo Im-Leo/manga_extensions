@@ -23,7 +23,7 @@ import {
 } from "@paperback/types";
 
 import { TtlCache } from "../utils/cache";
-import { SearchForm } from "../utils/forms/search-form";
+import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor } from "../utils/interceptor";
 import { fetchJSON } from "../utils/network";
 import { TrackingForm } from "./forms/progress";
@@ -243,27 +243,16 @@ export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
   private async getGenreSectionItems(
     sectionId: string,
   ): Promise<PagedResults<DiscoverSectionItem>> {
-    const tags = await this.tags.get();
-
-    const sectionToTag: Record<string, [TagSectionId, keyof SearchMetadata]> = {
-      genres: [TagSectionId.Genres, "genres"],
-      status: [TagSectionId.SeriesStatus, "seriesStatus"],
-      type: [TagSectionId.SeriesType, "seriesType"],
+    const fieldBySection: Record<string, string> = {
+      genres: "genres",
+      status: "seriesStatus",
+      type: "seriesType",
     };
+    const fieldId = fieldBySection[sectionId];
+    if (!fieldId) return { items: [] };
 
-    const mapping = sectionToTag[sectionId];
-    if (!mapping) return { items: [] };
-
-    const [tagSectionId, metadataKey] = mapping;
-    const section = tags.find((tag) => tag.id === tagSectionId);
-
-    return {
-      items: (section?.tags ?? []).map((tag) => ({
-        type: "genresCarouselItem" as const,
-        name: tag.title,
-        searchQuery: { title: "", metadata: { [metadataKey]: [tag.id] } },
-      })),
-    };
+    const fields = searchFields(await this.tags.get());
+    return { items: genreTiles(findField(fields, fieldId)) };
   }
 }
 

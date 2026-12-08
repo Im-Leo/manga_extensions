@@ -15,6 +15,7 @@ export const SETTING_KEYS = {
   selfPublishedEnabled: "self_published_enabled",
   seasonalEnabled: "seasonal_enabled",
   recentlyAddedEnabled: "recently_added_enabled",
+  genresEnabled: "genres_enabled",
   languages: "languages",
   languagePriority: "language_priority",
   romanizedPriorityEnabled: "romanized_priority_enabled",

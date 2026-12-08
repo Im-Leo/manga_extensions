@@ -4,7 +4,13 @@
 import type { JSONObject } from "@paperback/types";
 import { expect } from "chai";
 
-import { SearchForm, type SearchField } from "../utils/forms/search-form.js";
+import {
+  SearchForm,
+  findField,
+  genreTiles,
+  searchFor,
+  type SearchField,
+} from "../utils/forms/search-form.js";
 import { changeRow, openFilter, pressRow, rowOf, sectionOf, summaryOf, tapChip } from "./forms.js";
 import type { TestSuite } from "./suite.js";
 
@@ -422,6 +428,37 @@ export function registerSearchFormTests(suite: TestSuite): void {
 
     expect(chipsOf(edited, "sort")).to.deep.equal(["zombies", "romance", "romcom"]);
   });
+
+  suite.test("SearchForm: a tile searches with what the form writes for one option", async () => {
+    expect(searchFor(field("split"), "action")).to.deep.equal({ genres: ["action"] });
+    expect(searchFor(field("states"), "comedy"), "found inside a group").to.deep.equal({
+      categories: { comedy: "included" },
+    });
+    expect(searchFor(field("theme"), "horror")).to.deep.equal({
+      tagsByGroup: { theme: { horror: "included" } },
+    });
+    expect(searchFor(field("sort"), "and")).to.deep.equal({ sort: "and" });
+    expect(searchFor(field("types"), "romance")).to.deep.equal({ types: ["romance"] });
+
+    const opened = form(searchFor(field("states"), "comedy"));
+    expect(opened.getSearchQueryMetadata(), "the form reads a tile's search back").to.deep.equal({
+      ...DEFAULTS,
+      categories: { comedy: "included" },
+    });
+  });
+
+  suite.test("SearchForm: genre tiles name each option and search for it alone", async () => {
+    const tiles = genreTiles(findField(FIELDS, "split"));
+
+    expect(tiles).to.have.lengthOf(GENRES.length);
+    expect(tiles[0]).to.deep.equal({
+      type: "genresCarouselItem",
+      name: "Action",
+      searchQuery: { title: "", metadata: { genres: ["action"] } },
+    });
+    expect(genreTiles(findField(FIELDS, "ongoing")), "not a list").to.deep.equal([]);
+    expect(genreTiles(findField(FIELDS, "missing"))).to.deep.equal([]);
+  });
 }
 
 const LONG_GENRES = [
@@ -444,6 +481,13 @@ const longForm = (metadata?: Metadata) =>
       storage: { format: "split", include: "genres", exclude: "exclude" },
     },
   ]);
+
+/** A declared list by id; the tests name only lists that exist. */
+function field(id: string) {
+  const found = findField(FIELDS, id);
+  if (!found) throw new Error(`no field ${id}`);
+  return found;
+}
 
 function chipsOf(target: SearchForm<Metadata>, sectionId: string): string[] {
   return sectionOf(target, sectionId)?.items.map((chip) => chip.id) ?? [];

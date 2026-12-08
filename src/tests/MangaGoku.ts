@@ -521,14 +521,22 @@ function registerFormTests(suite: TestSuite): void {
 }
 
 function registerRequestTests(suite: TestSuite): void {
-  suite.test("requests: the search form reads the genre list once", async () => {
+  suite.test("requests: the search form and genre tiles read the genre list once", async () => {
     const extension = new MangaGokuExtension();
+    const genres = { id: "genres", title: "Genres", type: DiscoverSectionType.genres };
 
     await withFakeNetwork([[/mangagoku\.com$/, { body: GENRES_HTML }]], async (network) => {
       await extension.getAdvancedSearchForm({ title: "" });
-      await extension.getAdvancedSearchForm({ title: "" });
+      const { items } = await extension.getDiscoverSectionItems(genres, undefined);
 
       expect(network.requests).to.have.lengthOf(1);
+      expect(
+        items.map((item) => (item.type === "genresCarouselItem" ? item.name : "")),
+      ).to.deep.equal(["Action", "Comedy", "Smut"]);
+      const first = items[0];
+      expect(first?.type === "genresCarouselItem" && first.searchQuery.metadata).to.deep.equal({
+        genres: ["action"],
+      });
     });
   });
 

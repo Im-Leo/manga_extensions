@@ -11,7 +11,7 @@ import { expect } from "chai";
 import * as cheerio from "cheerio";
 
 import { MangaFox, MangaFoxExtension } from "../MangaFox/main.js";
-import { DOMAIN } from "../MangaFox/models.js";
+import { DOMAIN, GENRES } from "../MangaFox/models.js";
 import type { SearchMetadata } from "../MangaFox/models.js";
 import {
   LAYOUT_COMPACT,
@@ -299,6 +299,7 @@ function registerOfflineTests(suite: TestSuite): void {
     expect(query?.metadata, "searchQuery must carry metadata").to.not.equal(undefined);
     expect(query && "filters" in query, "the 0.8 filters key must be gone").to.equal(false);
     expect((query?.metadata as SearchMetadata | undefined)?.genres?.length).to.equal(1);
+    expect(query?.metadata, "the saved-search shape").to.deep.equal({ genres: [GENRES[0]?.id] });
   });
 
   suite.test("advanced search form round-trips a genre selection", async () => {

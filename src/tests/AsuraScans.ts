@@ -216,6 +216,30 @@ function registerOfflineTests(suite: TestSuite): void {
     });
   });
 
+  suite.test("discover: genre, status and type tiles keep their saved-search shape", async () => {
+    clearCachedTags();
+    const extension = new AsuraScansExtension();
+    const genres = { body: { data: [{ id: 1, slug: "action", name: "Action" }] } };
+    const searchOf = async (id: string) => {
+      const { items } = await extension.getDiscoverSectionItems(
+        { id, title: id, type: DiscoverSectionType.genres },
+        undefined,
+      );
+      const first = items[0];
+      return first?.type === "genresCarouselItem" ? first.searchQuery.metadata : undefined;
+    };
+
+    try {
+      await withFakeNetwork([["/api/genres", genres]], async () => {
+        expect(await searchOf("genres")).to.deep.equal({ genres: ["action"] });
+        expect(await searchOf("status")).to.deep.equal({ seriesStatus: ["ongoing"] });
+        expect(await searchOf("type")).to.deep.equal({ seriesType: ["manhwa"] });
+      });
+    } finally {
+      clearCachedTags();
+    }
+  });
+
   suite.test("search form: loading its filters costs one genre request", async () => {
     clearCachedTags();
     const extension = new AsuraScansExtension();

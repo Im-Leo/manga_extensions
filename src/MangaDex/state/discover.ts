@@ -11,6 +11,7 @@ export const DISCOVER_SECTIONS = {
   SELF_PUBLISHED: "self_published",
   SEASONAL: "seasonal",
   RECENTLY_ADDED: "recently_added",
+  GENRES: "genres",
 };
 
 export const DEFAULT_SECTION_ORDER = [
@@ -20,6 +21,7 @@ export const DEFAULT_SECTION_ORDER = [
   DISCOVER_SECTIONS.SELF_PUBLISHED,
   DISCOVER_SECTIONS.SEASONAL,
   DISCOVER_SECTIONS.RECENTLY_ADDED,
+  DISCOVER_SECTIONS.GENRES,
 ];
 
 /** Bump when adding a section, so a saved order missing it is discarded. */
@@ -80,11 +82,13 @@ const setSeasonalEnabled = (v: boolean): void => setKey(SETTING_KEYS.seasonalEna
 export const getRecentlyAddedEnabled = (): boolean =>
   getKey(SETTING_KEYS.recentlyAddedEnabled, true);
 const setRecentlyAddedEnabled = (v: boolean): void => setKey(SETTING_KEYS.recentlyAddedEnabled, v);
+export const getGenresEnabled = (): boolean => getKey(SETTING_KEYS.genresEnabled, true);
+const setGenresEnabled = (v: boolean): void => setKey(SETTING_KEYS.genresEnabled, v);
 
 export interface DiscoverSectionDefinition {
   id: string;
   title: string;
-  type: "prominentCarousel" | "chapterUpdates" | "simpleCarousel" | "featured";
+  type: "prominentCarousel" | "chapterUpdates" | "simpleCarousel" | "featured" | "genres";
   getEnabled: () => boolean;
   setEnabled: (value: boolean) => void;
 }
@@ -131,5 +135,12 @@ export const SECTION_DEFINITIONS: readonly DiscoverSectionDefinition[] = [
     type: "simpleCarousel",
     getEnabled: getRecentlyAddedEnabled,
     setEnabled: setRecentlyAddedEnabled,
+  },
+  {
+    id: DISCOVER_SECTIONS.GENRES,
+    title: "Genres",
+    type: "genres",
+    getEnabled: getGenresEnabled,
+    setEnabled: setGenresEnabled,
   },
 ];

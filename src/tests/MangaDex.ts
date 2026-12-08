@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright © 2026 Im-Leo */
 
-import { ContentRating, type TestLogger } from "@paperback/types";
+import { ContentRating, DiscoverSectionType, type TestLogger } from "@paperback/types";
 import { expect } from "chai";
 
 import {
@@ -48,7 +48,7 @@ import {
   reorderById,
   shouldSkipByCount,
 } from "../MangaDex/utils.js";
-import { SearchForm } from "../utils/forms/search-form.js";
+import { SearchForm, findField, genreTiles } from "../utils/forms/search-form.js";
 import { changeRow, openFilter, sectionOf, summaryOf, tapChip } from "./forms.js";
 import { registerMangaDexCollectionTests } from "./mangadex-collections.js";
 import { registerMangaDexLogicTests } from "./mangadex-logic.js";
@@ -438,6 +438,19 @@ const DEX_DEFAULTS = {
 };
 
 function registerSearchFormTests(suite: TestSuite): void {
+  suite.test("discover: a Genres carousel of tiles that search one genre tag", async () => {
+    const sections = await MangaDex.getDiscoverSections();
+    expect(sections.map((section) => [section.id, section.type])).to.deep.include([
+      "genres",
+      DiscoverSectionType.genres,
+    ]);
+
+    const first = genreTiles(findField(searchFields(TAG_SECTIONS), "tags-genre"))[0];
+    expect(first?.type === "genresCarouselItem" && first.searchQuery.metadata).to.deep.equal({
+      tagsByGroup: { genre: { "g-action": "included" } },
+    });
+  });
+
   suite.test(
     "search form: tag groups, tag matching and lists as rows; the rest inline",
     async () => {

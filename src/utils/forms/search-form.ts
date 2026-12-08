@@ -11,6 +11,7 @@ import {
   SelectSection,
   ToggleRow,
   TriStateSelectSection,
+  type DiscoverSectionItem,
   type FormItemElement,
   type FormSectionElement,
   type JSONObject,
@@ -477,6 +478,45 @@ function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {
     map.set(key, value);
   }
   return value;
+}
+
+/** A list by id, including those inside groups. */
+export function findField<M>(
+  fields: readonly SearchField<M>[],
+  id: string,
+): ListField<M> | undefined {
+  for (const field of fields) {
+    if (field.kind === "group") {
+      const member = field.fields.find((candidate) => candidate.id === id);
+      if (member) return member;
+    } else if (field.id === id && (field.kind === "tags" || field.kind === "choice")) {
+      return field;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The metadata the form writes with only `optionId` chosen in `field`. Discover tiles search with
+ * it, so a tile's search and the form's can never disagree on the shape.
+ */
+export function searchFor<M extends JSONObject>(field: ListField<M>, optionId: string): M {
+  const metadata: Metadata = {};
+  if (field.kind === "tags") writeTags(metadata, field, { [optionId]: "included" });
+  else writeChoice(metadata, field, [optionId]);
+  return metadata as M;
+}
+
+/** One discover tile per option of `field`, each opening a search with only that option chosen. */
+export function genreTiles<M extends JSONObject>(
+  field: ListField<M> | undefined,
+): DiscoverSectionItem[] {
+  if (!field) return [];
+  return field.options.map(({ id, title }) => ({
+    type: "genresCarouselItem",
+    name: title,
+    searchQuery: { title: "", metadata: searchFor(field, id) },
+  }));
 }
 
 /** Saved ids the options no longer offer are dropped: no chip could show or clear them. */

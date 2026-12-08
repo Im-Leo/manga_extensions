@@ -8,11 +8,14 @@ import {
   type PagedResults,
 } from "@paperback/types";
 
+import { findField, genreTiles } from "../utils/forms/search-form";
 import { ensureCuratedListIds, fetchCustomListMangaIds } from "./curated-lists";
+import { searchFields } from "./forms/search";
 import type { ChapterResponse, Metadata, SearchResponse } from "./models";
 import { fetchJSON } from "./network";
 import { assertDataArray, parseChapterTitle, parseMangaList } from "./parsers";
 import { collectUniqueMangaIdsFromChapters } from "./relationships";
+import { getSearchTags } from "./search";
 import {
   DISCOVER_SECTIONS,
   SECTION_DEFINITIONS,
@@ -25,12 +28,14 @@ import {
   getPopularEnabled,
   getRatings,
   getRecentlyAddedEnabled,
+  getGenresEnabled,
   getRecommendedEnabled,
   getSeasonalEnabled,
   getSelfPublishedEnabled,
   getShowChapter,
   getShowVolume,
 } from "./state";
+import { GENRE_TAG_GROUP } from "./tags";
 import { buildLatestChaptersUrl, buildMangaListUrl } from "./urls";
 import {
   MANGA_PAGE_LIMIT,
@@ -50,6 +55,7 @@ const SECTION_TYPE_MAP: Record<string, DiscoverSectionType> = {
   chapterUpdates: DiscoverSectionType.chapterUpdates,
   simpleCarousel: DiscoverSectionType.simpleCarousel,
   featured: DiscoverSectionType.featured,
+  genres: DiscoverSectionType.genres,
 };
 
 function toCarouselItems<T extends "prominentCarouselItem" | "simpleCarouselItem">(
@@ -119,6 +125,12 @@ export async function getDiscoverSectionItems(
   if (sectionId === DISCOVER_SECTIONS.RECENTLY_ADDED) {
     if (!getRecentlyAddedEnabled()) return { items: [], metadata: undefined };
     return getRecentlyAddedItems(section, metadata);
+  }
+
+  if (sectionId === DISCOVER_SECTIONS.GENRES) {
+    if (!getGenresEnabled()) return { items: [], metadata: undefined };
+    const fields = searchFields(await getSearchTags());
+    return { items: genreTiles(findField(fields, `tags-${GENRE_TAG_GROUP}`)) };
   }
 
   return { items: [], metadata: undefined };

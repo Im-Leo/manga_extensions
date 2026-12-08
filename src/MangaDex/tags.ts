@@ -45,6 +45,7 @@ const SYNTHETIC_RATING_TAGS: Tag[] = RATINGS.map((r, i) => ({
 }));
 
 export const CONTENT_RATING_GROUP = "content_rating";
+export const GENRE_TAG_GROUP = "genre";
 
 /** Synthetic tag id to API enum value, not the display label. */
 export const SYNTHETIC_RATING_ID_TO_NAME: Readonly<Record<string, string>> = Object.fromEntries(

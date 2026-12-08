@@ -22,7 +22,7 @@ import type { CheerioAPI } from "cheerio";
 
 import { TtlCache } from "../utils/cache";
 import { ContentRatingCache } from "../utils/content-rating";
-import { SearchForm } from "../utils/forms/search-form";
+import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { toDiscoverItem, type ListingEntry } from "../utils/listing";
 import { fetchCheerio, fetchTitlePage } from "../utils/network";
@@ -103,15 +103,7 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
     if (section.id === SECTION_GENRES) {
-      return {
-        items: GENRES.map((genre) => ({
-          type: "genresCarouselItem" as const,
-          name: genre.title,
-          // Must be `metadata`: a `filters` key leaves the selection empty and the
-          // endpoint quietly answers with its default listing.
-          searchQuery: { title: "", metadata: { genres: [genre.id] } },
-        })),
-      };
+      return { items: genreTiles(findField(searchFields(), "genres")) };
     }
 
     const page = metadata?.page ?? 1;

@@ -21,7 +21,7 @@ import {
 } from "@paperback/types";
 
 import { TtlCache } from "../utils/cache";
-import { SearchForm } from "../utils/forms/search-form";
+import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { searchFields } from "./forms/search";
 import { DOMAIN } from "./models";
@@ -55,6 +55,7 @@ import { searchCatalog } from "./search";
 const SECTION_POPULAR = "popular";
 const SECTION_LATEST = "latest";
 const SECTION_STAFF = "staff";
+const SECTION_CATEGORIES = "categories";
 
 /** Long enough to cover one screen's worth of calls, short enough that a refresh sees new chapters. */
 const PAGE_CACHE_TTL_MS = 60 * 1000;
@@ -137,6 +138,7 @@ export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsCon
       { id: SECTION_POPULAR, title: "Popular", type: DiscoverSectionType.featured },
       { id: SECTION_LATEST, title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
       { id: SECTION_STAFF, title: "Staff Picks", type: DiscoverSectionType.prominentCarousel },
+      { id: SECTION_CATEGORIES, title: "Categories", type: DiscoverSectionType.genres },
     ];
   }
 
@@ -144,6 +146,11 @@ export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsCon
     section: DiscoverSection,
     _metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
+    if (section.id === SECTION_CATEGORIES) {
+      const { filters } = await this.loadCatalog();
+      return { items: genreTiles(findField(searchFields(filters), "categoryTags")) };
+    }
+
     const homepage = await this.homepage.get(HOMEPAGE_KEY, () =>
       this.nextData.fetch<HomepageResponse>(["index.json"]),
     );
