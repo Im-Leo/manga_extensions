@@ -11,6 +11,7 @@ import {
   type Cookie,
   type DiscoverSection,
   type DiscoverSectionItem,
+  type Form,
   type ExtensionImpl,
   type PagedResults,
   type Request,
@@ -21,6 +22,7 @@ import {
 } from "@paperback/types";
 
 import { TtlCache } from "../utils/cache";
+import { DiscoverLayout, DiscoverSettingsForm } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { searchFields } from "./forms/search";
@@ -57,6 +59,14 @@ const SECTION_LATEST = "latest";
 const SECTION_STAFF = "staff";
 const SECTION_CATEGORIES = "categories";
 
+/** Every carousel the source offers; the user picks which show, and their order. */
+const SECTIONS: DiscoverSection[] = [
+  { id: SECTION_POPULAR, title: "Popular", type: DiscoverSectionType.featured },
+  { id: SECTION_LATEST, title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
+  { id: SECTION_STAFF, title: "Staff Picks", type: DiscoverSectionType.prominentCarousel },
+  { id: SECTION_CATEGORIES, title: "Categories", type: DiscoverSectionType.genres },
+];
+
 /** Long enough to cover one screen's worth of calls, short enough that a refresh sees new chapters. */
 const PAGE_CACHE_TTL_MS = 60 * 1000;
 const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -71,6 +81,8 @@ interface Catalog {
 }
 
 export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsConfig> {
+  private readonly discover = new DiscoverLayout(SECTIONS);
+
   private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
     numberOfRequests: 10,
     bufferInterval: 1,
@@ -134,12 +146,11 @@ export class FlameComicsExtension implements ExtensionImpl<typeof FlameComicsCon
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
-    return [
-      { id: SECTION_POPULAR, title: "Popular", type: DiscoverSectionType.featured },
-      { id: SECTION_LATEST, title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
-      { id: SECTION_STAFF, title: "Staff Picks", type: DiscoverSectionType.prominentCarousel },
-      { id: SECTION_CATEGORIES, title: "Categories", type: DiscoverSectionType.genres },
-    ];
+    return this.discover.arrange(SECTIONS);
+  }
+
+  async getSettingsForm(): Promise<Form> {
+    return new DiscoverSettingsForm(this.discover);
   }
 
   async getDiscoverSectionItems(

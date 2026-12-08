@@ -23,6 +23,7 @@ import {
 } from "@paperback/types";
 
 import { TtlCache } from "../utils/cache";
+import { DiscoverLayout } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor } from "../utils/interceptor";
 import { fetchJSON } from "../utils/network";
@@ -74,7 +75,19 @@ const PAGE_SIZE = 20;
 /** Covers a title opening, where details and progress both read the list; short enough to see new chapters. */
 const CHAPTER_LIST_TTL_MS = 60 * 1000;
 
+/** Every carousel the source offers; the user picks which show, and their order. */
+const SECTIONS: DiscoverSection[] = [
+  { id: "featured", title: "Popular Today", type: DiscoverSectionType.featured },
+  { id: "latest_updates", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
+  { id: "popular_today", title: "Popular of All Time", type: DiscoverSectionType.simpleCarousel },
+  { id: "type", title: "Types", type: DiscoverSectionType.genres },
+  { id: "genres", title: "Genres", type: DiscoverSectionType.genres },
+  { id: "status", title: "Status", type: DiscoverSectionType.genres },
+];
+
 export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
+  private readonly discover = new DiscoverLayout(SECTIONS);
+
   private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
     numberOfRequests: 6,
     bufferInterval: 1,
@@ -98,7 +111,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
   }
 
   async getSettingsForm(): Promise<Form> {
-    return new AsuraSettingForm();
+    return new AsuraSettingForm(this.discover);
   }
 
   getMangaShareUrl(mangaId: string): string {
@@ -106,18 +119,7 @@ export class AsuraScansExtension implements ExtensionImpl<typeof AsuraConfig> {
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
-    return [
-      { id: "featured", title: "Popular Today", type: DiscoverSectionType.featured },
-      { id: "latest_updates", title: "Latest Updates", type: DiscoverSectionType.chapterUpdates },
-      {
-        id: "popular_today",
-        title: "Popular of All Time",
-        type: DiscoverSectionType.simpleCarousel,
-      },
-      { id: "type", title: "Types", type: DiscoverSectionType.genres },
-      { id: "genres", title: "Genres", type: DiscoverSectionType.genres },
-      { id: "status", title: "Status", type: DiscoverSectionType.genres },
-    ];
+    return this.discover.arrange(SECTIONS);
   }
 
   async getDiscoverSectionItems(

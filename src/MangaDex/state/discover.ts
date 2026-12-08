@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright © 2026 Im-Leo */
 
+import { DiscoverLayout } from "../../utils/forms/discover-settings";
 import { SCHEMA_KEYS, SETTING_KEYS } from "./keys";
 import { getKey, setKey } from "./storage";
 
@@ -144,3 +145,15 @@ export const SECTION_DEFINITIONS: readonly DiscoverSectionDefinition[] = [
     setEnabled: setGenresEnabled,
   },
 ];
+
+/** The shared layout over MangaDex's existing keys, so a layout saved before carries over. */
+export const discoverLayout = new DiscoverLayout(SECTION_DEFINITIONS, {
+  load: () => ({
+    order: getDiscoverSectionOrder(),
+    hidden: SECTION_DEFINITIONS.filter((section) => !section.getEnabled()).map(({ id }) => id),
+  }),
+  save: ({ order, hidden }) => {
+    setDiscoverSectionOrder([...order]);
+    for (const section of SECTION_DEFINITIONS) section.setEnabled(!hidden.includes(section.id));
+  },
+});

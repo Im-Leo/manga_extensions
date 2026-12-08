@@ -22,7 +22,7 @@ import {
   SECTION_DEFINITIONS,
   getActiveBlockedGroupIds,
   getBlockedUploaders,
-  getDiscoverSectionOrder,
+  discoverLayout,
   getDiscoverThumbnail,
   getLanguages,
   getLatestUpdatesEnabled,
@@ -73,19 +73,11 @@ function toCarouselItems<T extends "prominentCarouselItem" | "simpleCarouselItem
 }
 
 export async function getDiscoverSections(): Promise<DiscoverSection[]> {
-  const sectionOrder = getDiscoverSectionOrder();
-  const definitionsById = new Map(SECTION_DEFINITIONS.map((s) => [s.id, s]));
-  const sections: DiscoverSection[] = [];
-  for (const sectionId of sectionOrder) {
-    const definition = definitionsById.get(sectionId);
-    if (definition && definition.getEnabled()) {
-      const type = SECTION_TYPE_MAP[definition.type];
-      if (type) {
-        sections.push({ id: definition.id, title: definition.title, type });
-      }
-    }
-  }
-  return sections;
+  const sections = SECTION_DEFINITIONS.flatMap(({ id, title, type }) => {
+    const sectionType = SECTION_TYPE_MAP[type];
+    return sectionType ? [{ id, title, type: sectionType }] : [];
+  });
+  return discoverLayout.arrange(sections);
 }
 
 export async function getDiscoverSectionItems(

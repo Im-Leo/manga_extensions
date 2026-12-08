@@ -11,6 +11,7 @@ import {
   type Cookie,
   type DiscoverSection,
   type DiscoverSectionItem,
+  type Form,
   type ExtensionImpl,
   type PagedResults,
   type Request,
@@ -23,6 +24,7 @@ import {
 
 import { TtlCache } from "../utils/cache";
 import { ContentRatingCache, RatingResolver } from "../utils/content-rating";
+import { DiscoverLayout, DiscoverSettingsForm } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles, type SearchOption } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { fetchCheerio, fetchJSON, fetchTitlePage } from "../utils/network";
@@ -53,7 +55,15 @@ import { chapterListUrl, chapterUrl, homeUrl, listingUrl, mangaUrl, searchUrl } 
 const GENRES_TTL_MS = 6 * 60 * 60 * 1000;
 const SECTION_GENRES = "genres";
 
+/** Every carousel the source offers; the user picks which show, and their order. */
+const SECTIONS: DiscoverSection[] = [
+  ...DISCOVER_SECTIONS.map(({ id, title, type }) => ({ id, title, type })),
+  { id: SECTION_GENRES, title: "Genres", type: DiscoverSectionType.genres },
+];
+
 export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig> {
+  private readonly discover = new DiscoverLayout(SECTIONS);
+
   private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
     // Kept below what the site tolerates: this is the one Cloudflare-protected
     // source, and a re-triggered challenge fails it closed rather than slowing it.
@@ -100,10 +110,11 @@ export class MangaGokuExtension implements ExtensionImpl<typeof MangaGokuConfig>
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
-    return [
-      ...DISCOVER_SECTIONS.map(({ id, title, type }) => ({ id, title, type })),
-      { id: SECTION_GENRES, title: "Genres", type: DiscoverSectionType.genres },
-    ];
+    return this.discover.arrange(SECTIONS);
+  }
+
+  async getSettingsForm(): Promise<Form> {
+    return new DiscoverSettingsForm(this.discover);
   }
 
   async getDiscoverSectionItems(

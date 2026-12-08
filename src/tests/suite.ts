@@ -9,6 +9,7 @@ import {
   type ChapterProviding,
   type Extension,
   type ExtensionInfo,
+  type Form,
   type MangaProviding,
   type PagedResults,
   type SearchResultItem,
@@ -354,9 +355,28 @@ export function registerSourceTests(
     assertUniqueInterceptorIds(extension, extensionInfo.name);
   });
 
+  if (extensionInfo.capabilities.includes(SourceIntents.SETTINGS_FORM_PROVIDING)) {
+    suite.test("settings reach the Home sections", async () => {
+      const source = extension as { getSettingsForm?: () => Promise<Form> };
+      expect(source.getSettingsForm, "declares settings but offers none").to.be.a("function");
+      const form = await source.getSettingsForm!();
+      expect(reachesDiscoverSettings(form), "no Home sections in settings").to.equal(true);
+    });
+  }
+
   if (liveTestsEnabled()) {
     registerDefaultTests(suite, extension, extensionInfo, testData);
   } else {
     suite.skip("live end-to-end", "set PB_LIVE=1 to run network tests");
   }
+}
+
+/** Whether `form`, or a screen one row away, is the shared Discover settings. */
+function reachesDiscoverSettings(form: Form, depth = 1): boolean {
+  const sections = form.getSections() as { id?: string; items?: { form?: Form }[] }[];
+  if (sections.some((section) => section.id === "discover_sections")) return true;
+  if (depth === 0) return false;
+  return sections.some((section) =>
+    (section.items ?? []).some((row) => row.form && reachesDiscoverSettings(row.form, depth - 1)),
+  );
 }

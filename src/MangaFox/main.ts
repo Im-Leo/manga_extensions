@@ -10,6 +10,7 @@ import {
   type Cookie,
   type DiscoverSection,
   type DiscoverSectionItem,
+  type Form,
   type ExtensionImpl,
   type PagedResults,
   type Request,
@@ -22,6 +23,7 @@ import type { CheerioAPI } from "cheerio";
 
 import { TtlCache } from "../utils/cache";
 import { ContentRatingCache } from "../utils/content-rating";
+import { DiscoverLayout, DiscoverSettingsForm } from "../utils/forms/discover-settings";
 import { SearchForm, findField, genreTiles } from "../utils/forms/search-form";
 import { SiteInterceptor, persistCloudflareCookies } from "../utils/interceptor";
 import { toDiscoverItem, type ListingEntry } from "../utils/listing";
@@ -47,10 +49,20 @@ const SECTION_NEW = "new-manga";
 const SECTION_LATEST = "latest-updates";
 const SECTION_GENRES = "genres";
 
+/** Every carousel the source offers; the user picks which show, and their order. */
+const SECTIONS: DiscoverSection[] = [
+  { id: SECTION_HOT, title: "Hot Release", type: DiscoverSectionType.featured },
+  { id: SECTION_NEW, title: "New Manga", type: DiscoverSectionType.prominentCarousel },
+  { id: SECTION_LATEST, title: "Latest Updates", type: DiscoverSectionType.simpleCarousel },
+  { id: SECTION_GENRES, title: "Genres", type: DiscoverSectionType.genres },
+];
+
 /** Long enough to span details and chapters loading together, short enough to see new chapters. */
 const DETAIL_PAGE_TTL_MS = 60 * 1000;
 
 export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
+  private readonly discover = new DiscoverLayout(SECTIONS);
+
   // Paginated chapters cost one request per page, so this budget sets how fast a
   // chapter opens rather than merely pacing background traffic.
   private readonly rateLimiter = new BasicRateLimiter("rateLimiter", {
@@ -91,12 +103,11 @@ export class MangaFoxExtension implements ExtensionImpl<typeof MangaFoxConfig> {
   }
 
   async getDiscoverSections(): Promise<DiscoverSection[]> {
-    return [
-      { id: SECTION_HOT, title: "Hot Release", type: DiscoverSectionType.featured },
-      { id: SECTION_NEW, title: "New Manga", type: DiscoverSectionType.prominentCarousel },
-      { id: SECTION_LATEST, title: "Latest Updates", type: DiscoverSectionType.simpleCarousel },
-      { id: SECTION_GENRES, title: "Genres", type: DiscoverSectionType.genres },
-    ];
+    return this.discover.arrange(SECTIONS);
+  }
+
+  async getSettingsForm(): Promise<Form> {
+    return new DiscoverSettingsForm(this.discover);
   }
 
   async getDiscoverSectionItems(

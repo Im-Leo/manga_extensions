@@ -42,6 +42,7 @@ import {
   imagePagesOf,
   isMangaTile,
 } from "./contracts.js";
+import { registerDiscoverSettingsTests } from "./discover-settings.js";
 import { withFakeNetwork } from "./fakes/application.js";
 import {
   CHAPTER_LIST_FAILED_JSON,
@@ -562,6 +563,7 @@ export async function runTests(logger: TestLogger) {
   registerSharedNetworkTests(suite);
   registerSearchFormTests(suite);
   registerPagingTests(suite);
+  registerDiscoverSettingsTests(suite);
 
   registerSourceTests(suite, MangaGoku, sourceInfo);
 

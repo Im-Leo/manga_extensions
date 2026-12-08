@@ -15,6 +15,12 @@ import {
 import { paperbackToMangaDexRatings, resolvePaperbackRating } from "../MangaDex/ratings.js";
 import { applyTagFilters } from "../MangaDex/search/filters.js";
 import { isAuthInvalidError, readJwtBody } from "../MangaDex/state/auth.js";
+import {
+  DEFAULT_SECTION_ORDER,
+  discoverLayout,
+  getDiscoverSectionOrder,
+  setDiscoverSectionOrder,
+} from "../MangaDex/state/discover.js";
 import { SETTING_KEYS } from "../MangaDex/state/keys.js";
 import { resetAllSettings } from "../MangaDex/state/reset.js";
 import { CONTENT_RATING_GROUP, SYNTHETIC_RATING_ID_TO_NAME } from "../MangaDex/tags.js";
@@ -143,6 +149,29 @@ export function registerMangaDexLogicTests(suite: TestSuite): void {
       parseChapterTitle({ chapter: "3" }, { showVolume: false, showChapter: true, compact: false }),
     ).to.equal("Ch. 3");
     expect(parseChapterTitle({ title: "Oneshot" }, { ...all, compact: false })).to.equal("Oneshot");
+  });
+
+  suite.test("discoverLayout: keeps the order and switches MangaDex already saved", async () => {
+    resetAllSettings();
+    setDiscoverSectionOrder(["genres", "popular"]);
+    Application.setState(false, SETTING_KEYS.popularEnabled);
+
+    try {
+      const sections = DEFAULT_SECTION_ORDER.map((id) => ({ id }));
+      expect(
+        discoverLayout
+          .arrange(sections)
+          .map(({ id }) => id)
+          .slice(0, 2),
+      ).to.deep.equal(["genres", "latest_updates"]);
+
+      discoverLayout.setShown("popular", true);
+      discoverLayout.move(0, 1);
+      expect(Application.getState(SETTING_KEYS.popularEnabled)).to.equal(true);
+      expect(getDiscoverSectionOrder().slice(0, 2)).to.deep.equal(["popular", "genres"]);
+    } finally {
+      resetAllSettings();
+    }
   });
 
   suite.test("resetAllSettings: every setting returns to its default", async () => {

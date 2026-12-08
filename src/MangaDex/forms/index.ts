@@ -10,10 +10,10 @@ import {
   type ListSectionElement,
 } from "@paperback/types";
 
-import { resetAllSettings } from "../state";
+import { DiscoverSettingsForm } from "../../utils/forms/discover-settings";
+import { discoverLayout, resetAllSettings } from "../state";
 import { resetTagCache } from "../tags";
 import { ContentSettingsForm } from "./content-settings";
-import { DiscoverSettingsForm } from "./discover-settings";
 import { GroupBlockForm } from "./group-block";
 import { SearchSettingsForm } from "./search-settings";
 import { UpdateFilterSettingsForm } from "./update-filter-settings";
@@ -34,7 +34,7 @@ export class MangaDexSettingsForm extends Form {
       }),
       NavigationRow("discover_settings", {
         title: "Home",
-        form: new DiscoverSettingsForm(),
+        form: new DiscoverSettingsForm(discoverLayout),
       }),
       NavigationRow("content_settings", {
         title: "Content",

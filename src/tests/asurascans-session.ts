@@ -11,6 +11,7 @@ import { AS_API_DOMAIN } from "../AsuraScans/models.js";
 import * as session from "../AsuraScans/session.js";
 import { getMangaProgress, processChapterReadActionQueue } from "../AsuraScans/tracking.js";
 import { bookmarkSearchUrl } from "../AsuraScans/urls.js";
+import { DiscoverLayout } from "../utils/forms/discover-settings.js";
 import { HttpError } from "../utils/network.js";
 import { rejectionOf } from "./async.js";
 import { requestBodyText, withFakeNetwork, type FakeRoute } from "./fakes/application.js";
@@ -460,7 +461,7 @@ export function registerAsuraSessionTests(suite: TestSuite): void {
 
   suite.test("AsuraSettingForm: a failed sign-in shows its reason in the form", async () => {
     session.signOut();
-    const form = new AsuraSettingForm();
+    const form = new AsuraSettingForm(new DiscoverLayout([]));
 
     await withFakeNetwork([[LOGIN, { status: 422 }]], async () => {
       await form.updateEmail("  reader@example.com ");

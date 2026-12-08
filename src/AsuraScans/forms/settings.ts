@@ -6,10 +6,12 @@ import {
   Form,
   InputRow,
   LabelRow,
+  NavigationRow,
   Section,
   type FormSectionElement,
 } from "@paperback/types";
 
+import { DiscoverSettingsForm, type DiscoverLayout } from "../../utils/forms/discover-settings";
 import { errorMessage } from "../../utils/text";
 import type { AsuraUser } from "../models";
 import * as session from "../session";
@@ -26,6 +28,10 @@ export class AsuraSettingForm extends Form {
   private password = "";
   private signInError?: string;
   private signingIn = false;
+
+  constructor(private readonly discover: DiscoverLayout) {
+    super();
+  }
 
   override getSections(): FormSectionElement<unknown>[] {
     return [
@@ -80,6 +86,10 @@ export class AsuraSettingForm extends Form {
 
   private preferences(): FormSectionElement<unknown> {
     return Section({ id: "preferences", header: "Preferences" }, [
+      NavigationRow("discover", {
+        title: "Home sections",
+        form: new DiscoverSettingsForm(this.discover),
+      }),
       ButtonRow("clearTags", {
         title: "Clear Cached Search Tags",
         onSelect: Application.Selector(this as AsuraSettingForm, "clearTags"),
